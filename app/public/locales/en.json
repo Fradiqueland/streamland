@@ -998,5 +998,6 @@
   "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "Drag the selected area to move it. Drag an edge or corner to resize it.",
   "Mova a área de gravação com as setas. Use Shift para passos maiores.": "Move the recording area with arrow keys. Hold Shift for larger steps.",
   "Redimensionar área de gravação": "Resize recording area",
-  "Repor área de gravação": "Reset recording area"
+  "Repor área de gravação": "Reset recording area",
+  "Download do Tutorial em PDF": "Download the PDF Tutorial"
 }

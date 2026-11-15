@@ -42,6 +42,11 @@ export function aspectCrop(width,height,aspect,value={}){
  const w=Math.min(1,ratio),h=Math.min(1,1/ratio),r=cropRect(value);
  return {x:clamp(r.x+r.width/2-w/2,0,1-w),y:clamp(r.y+r.height/2-h/2,0,1-h),width:w,height:h};
 }
+export function refittedCrop(width,height,aspect,value){
+ const ratio=relativeAspect(width,height,aspect);if(!ratio)return {...value};
+ const h=Math.min(1,1/ratio,Math.max(Number.EPSILON,value.height)),w=h*ratio;
+ return {x:clamp(value.x+value.width/2-w/2,0,1-w),y:clamp(value.y+value.height/2-h/2,0,1-h),width:w,height:h};
+}
 export function movedCrop(value,dx,dy){
  return {...value,x:clamp(value.x+dx,0,1-value.width),y:clamp(value.y+dy,0,1-value.height)};
 }

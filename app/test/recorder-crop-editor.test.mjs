@@ -60,3 +60,29 @@ test('changing ratio during a gesture prevents restoring the old crop',async t=>
  const {panel:p,source,aspect,pointer,capture}=await fixture(t);aspect('9:16');pointer(p.$('.recorder-crop-box'),'pointerdown',400,200);pointer(source,'pointermove',440,200);aspect('1:1');const old={...p.crop};assert.equal(capture.size,0);pointer(source,'pointermove',600,200);assert.deepEqual(p.crop,old);ratio(p.crop,1920,1080,'1:1');
 });
 for(const [locale] of languages)test('framing labels translated in '+locale,async t=>{const {panel:p,aspect}=await fixture(t,locale);aspect('9:16');assert.equal(p.$('[data-recorder="edit-area"]').textContent,tr('Ver resultado da gravação'));assert.equal(p.$('[data-recorder="reset-area"]').textContent,tr('Repor área de gravação'));});
+
+test('the first ordinary drag in Original draws a region and the next drag moves that region',async t=>{
+ const {panel:p,aspect,drag}=await fixture(t);aspect('original');
+ drag(p.$('.recorder-crop-box'),80,90,320,180);
+ for(const [key,v] of Object.entries({x:.1,y:.2,width:.4,height:.4}))assert.ok(Math.abs(p.crop[key]-v)<1e-9,key);
+ const before={...p.crop};drag(p.$('.recorder-crop-box'),200,180,80,0);assert.ok(Math.abs(p.crop.x-before.x-.1)<1e-9);assert.equal(p.crop.width,before.width);assert.equal(p.crop.height,before.height);
+});
+
+test('resizing a captured window preserves a portrait crop and its relative zoom',async t=>{
+ const {panel:p,aspect}=await fixture(t);aspect('9:16');p.crop=editedCrop(p.crop,'height',.5,1920,1080,'9:16');const old={...p.crop},output=p.output;
+ p.screenVideo.videoWidth=1280;p.sourceResized(p.screenVideo,p.generation);
+ ratio(p.crop,1280,1080,'9:16');assert.equal(p.crop.height,old.height);assert.ok(Math.abs(p.crop.x+p.crop.width/2-old.x-old.width/2)<1e-9);assert.equal(p.output,output);assert.deepEqual([p.canvas.width,p.canvas.height],[1080,1920]);
+});
+
+test('a source resize during recording never changes the encoded canvas dimensions',async t=>{
+ const {panel:p,aspect}=await fixture(t);aspect('9:16');p.id='recording';p.screenVideo.videoWidth=1000;
+ const size=[p.canvas.width,p.canvas.height];p.sourceResized(p.screenVideo,p.generation);ratio(p.crop,1000,1080,'9:16');assert.deepEqual([p.canvas.width,p.canvas.height],size);p.id=null;
+});
+
+test('explicit full-source capture remains full when the shared window resizes',async t=>{
+ const {panel:p,aspect}=await fixture(t);aspect('9:16');p.$('[data-recorder="full-area"]').click();p.screenVideo.videoWidth=1000;p.sourceResized(p.screenVideo,p.generation);assert.deepEqual(p.crop,{x:0,y:0,width:1,height:1});
+});
+
+test('stale source resize events cannot alter the current capture',async t=>{
+ const {panel:p,aspect}=await fixture(t);aspect('9:16');const before={...p.crop};p.sourceResized({videoWidth:1000,videoHeight:1000},p.generation);p.sourceResized(p.screenVideo,p.generation-1);assert.deepEqual(p.crop,before);
+});

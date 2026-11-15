@@ -542,5 +542,6 @@
   "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "拖动选定区域可移动位置。拖动边缘或角点可调整大小。",
   "Mova a área de gravação com as setas. Use Shift para passos maiores.": "使用方向键移动录制区域。按住 Shift 可增大移动步长。",
   "Redimensionar área de gravação": "调整录制区域大小",
-  "Repor área de gravação": "重置录制区域"
+  "Repor área de gravação": "重置录制区域",
+  "Download do Tutorial em PDF": "下载 PDF 教程"
 }
