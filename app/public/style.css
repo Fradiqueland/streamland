@@ -155,3 +155,22 @@ html[data-compact-nav="true"] .nav-section-title{height:12px;margin:8px 7px;padd
 .bulk-field .bulk-include {display:inline-flex;align-items:center;gap:.4rem;font-weight:400;font-size:.83rem;margin:.2rem 0}
 .bulk-field .bulk-include input {width:auto}
 .bulk-publication .publication-image img {max-height:5.5rem}
+
+/* Recording framing is edited in the preview panel. */
+.recorder-framing-actions{display:flex;justify-content:flex-end;margin:0 0 12px}
+.recorder-stage{margin-inline:auto}
+.recorder-preview{display:block}
+.recorder-region>.form-hint{margin-top:0}
+.recorder-region .recorder-source-stage{width:100%;max-width:none;margin-inline:auto}
+.recorder-crop-box{pointer-events:auto;cursor:move;touch-action:none}
+.recorder-crop-box:focus-visible{outline:3px solid white;outline-offset:-5px}
+.recorder-crop-box>button{position:absolute;width:24px;height:24px;min-width:0;min-height:0;padding:0;border:2px solid white;border-radius:5px;background:#e70952;touch-action:none;z-index:1}
+.recorder-crop-box>[data-crop-handle=nw]{left:-1px;top:-1px;cursor:nwse-resize}
+.recorder-crop-box>[data-crop-handle=n]{left:50%;top:-1px;transform:translateX(-50%);cursor:ns-resize}
+.recorder-crop-box>[data-crop-handle=ne]{right:-1px;top:-1px;cursor:nesw-resize}
+.recorder-crop-box>[data-crop-handle=e]{right:-1px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.recorder-crop-box>[data-crop-handle=se]{right:-1px;bottom:-1px;cursor:nwse-resize}
+.recorder-crop-box>[data-crop-handle=s]{left:50%;bottom:-1px;transform:translateX(-50%);cursor:ns-resize}
+.recorder-crop-box>[data-crop-handle=sw]{left:-1px;bottom:-1px;cursor:nesw-resize}
+.recorder-crop-box>[data-crop-handle=w]{left:-1px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.recorder-crop-box>button:focus-visible{outline:3px solid white;outline-offset:2px}

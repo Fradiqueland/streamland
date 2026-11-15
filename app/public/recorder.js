@@ -2,7 +2,7 @@ import {language,localeTag,localized} from './i18n.js';
 import {ProductionTools,layoutRects} from './live-production.js';
 import {RecordingUpload} from './recording-upload.js';
 export {RecordingUpload} from './recording-upload.js';
-import {cropRect,cameraRect,cameraPosition as normalizedCameraPosition,resizedCameraPosition,frameSize,containedRect,selectionRect,recordingAspects} from './recorder-geometry.js';
+import {cropRect,cameraRect,cameraPosition as normalizedCameraPosition,resizedCameraPosition,frameSize,containedRect,selectionRect,recordingAspects,aspectCrop,movedCrop,resizedCrop,editedCrop} from './recorder-geometry.js';
 const t=localized;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const elapsed=ms=>{const s=Math.floor(ms/1000);return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;};
@@ -33,10 +33,9 @@ export class RecorderPanel {
    <div class="form-row"><label>${t('Maximum quality','Qualidade máxima')}<select name="quality"><option value="1080">1080p</option><option value="720">720p</option></select></label><label>${t('Countdown','Contagem decrescente')}<select name="countdown"><option value="0">${t('No countdown','Sem contagem')}</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option></select></label></div>
    <p class="form-hint">${t('Choose a screen, window or tab in the system picker. To capture computer audio, enable audio sharing there. If no audio track is provided, preparation stops so you can choose another source. In audio-only mode, selecting a screen supplies sound; no video is saved.','Escolha o ecrã, janela ou separador no seletor do sistema. Para captar o som do PC, ative aí a partilha de áudio. Se a origem não fornecer som, a preparação para e pode escolher outra. No modo só áudio, a escolha de um ecrã fornece o som; não é guardado vídeo.')}</p>
    <button class="secondary" data-recorder="prepare">${t('Prepare preview','Preparar pré-visualização')}</button></form></section>
-   <section class="panel recorder-preview-panel"><h2>${t('Preview of the saved result','Pré-visualização do resultado guardado')}</h2><div class="recorder-preview-toolbar"><label class="recorder-aspect">${t('Output aspect ratio','Proporção do vídeo')}<select name="aspect">${recordingAspects.map(value=>`<option value="${value}">${value==='original'?t('Original','Original'):value}</option>`).join('')}</select></label><output class="recorder-frame-size"></output><div class="recorder-record-actions"><button class="primary" data-recorder="start" disabled>${t('Start recording','Iniciar gravação')}</button><button class="danger" data-recorder="stop" disabled>${t('Stop and save','Parar e guardar')}</button><button class="secondary" data-recorder="cancel" hidden>${t('Cancel countdown','Cancelar contagem')}</button><output class="recorder-countdown-inline" role="status" hidden></output><output class="recorder-elapsed" aria-live="off">00:00:00</output></div></div><div class="recorder-stage"><video class="recorder-preview" autoplay muted playsinline></video><div class="recorder-camera-box" tabindex="0" role="group" aria-label="${t('Move camera with arrow keys. Resize using the slider.','Mova a câmara com as setas. Use o controlo de tamanho para redimensionar.')}" hidden><span>${t('Drag camera','Arrastar câmara')}</span><button type="button" data-recorder="resize-camera" aria-label="${t('Drag to resize camera','Arraste para redimensionar a câmara')}">↘</button></div><div class="recorder-countdown" role="status" hidden></div><div class="recorder-audio-only" hidden>${t('Audio only — no video is saved','Só áudio — não é guardado vídeo')}<meter min="0" max="1" value="0" aria-label="${t('Audio level','Nível de áudio')}"></meter></div></div>
+   <section class="panel recorder-preview-panel"><h2>${t('Preview of the saved result','Pré-visualização do resultado guardado')}</h2><div class="recorder-preview-toolbar"><label class="recorder-aspect">${t('Output aspect ratio','Proporção do vídeo')}<select name="aspect">${recordingAspects.map(value=>`<option value="${value}">${value==='original'?t('Original','Original'):value}</option>`).join('')}</select></label><output class="recorder-frame-size"></output><div class="recorder-record-actions"><button class="primary" data-recorder="start" disabled>${t('Start recording','Iniciar gravação')}</button><button class="danger" data-recorder="stop" disabled>${t('Stop and save','Parar e guardar')}</button><button class="secondary" data-recorder="cancel" hidden>${t('Cancel countdown','Cancelar contagem')}</button><output class="recorder-countdown-inline" role="status" hidden></output><output class="recorder-elapsed" aria-live="off">00:00:00</output></div></div><div class="recorder-framing-actions" hidden><button type="button" class="secondary" data-recorder="edit-area" data-no-help="true" aria-pressed="false">${t('Adjust recording area','Enquadrar área a gravar')}</button></div><div class="recorder-region" hidden><p class="form-hint">${t('Drag the selected area to move it. Drag an edge or corner to resize it.','Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.')}</p><div class="recorder-source-stage"><video class="recorder-source" autoplay muted playsinline></video><div class="recorder-crop-box" tabindex="0" role="group" data-no-help="true" aria-label="${t('Move the recording area with arrow keys. Hold Shift for larger steps.','Mova a área de gravação com as setas. Use Shift para passos maiores.')}">${[['nw','↖'],['n','↑'],['ne','↗'],['e','→'],['se','↘'],['s','↓'],['sw','↙'],['w','←']].map(([edge,arrow])=>`<button type="button" data-crop-handle="${edge}" data-no-help="true" aria-label="${t('Resize recording area','Redimensionar área de gravação')} ${arrow}"></button>`).join('')}</div></div><div class="recorder-crop-fields">${[['x','Left (%)','Esquerda (%)',0],['y','Top (%)','Topo (%)',0],['width','Width (%)','Largura (%)',100],['height','Height (%)','Altura (%)',100]].map(([name,en,pt,value])=>`<label>${t(en,pt)}<input name="crop-${name}" type="number" min="${['width','height'].includes(name)?5:0}" max="100" step="0.01" value="${value}"></label>`).join('')}<button type="button" class="secondary" data-recorder="reset-area">${t('Reset recording area','Repor área de gravação')}</button><button type="button" class="secondary" data-recorder="full-area">${t('Use full source','Usar origem completa')}</button></div></div><div class="recorder-stage"><video class="recorder-preview" autoplay muted playsinline></video><div class="recorder-camera-box" tabindex="0" role="group" aria-label="${t('Move camera with arrow keys. Resize using the slider.','Mova a câmara com as setas. Use o controlo de tamanho para redimensionar.')}" hidden><span>${t('Drag camera','Arrastar câmara')}</span><button type="button" data-recorder="resize-camera" aria-label="${t('Drag to resize camera','Arraste para redimensionar a câmara')}">↘</button></div><div class="recorder-countdown" role="status" hidden></div><div class="recorder-audio-only" hidden>${t('Audio only — no video is saved','Só áudio — não é guardado vídeo')}<meter min="0" max="1" value="0" aria-label="${t('Audio level','Nível de áudio')}"></meter></div></div>
    <p class="form-hint recorder-aspect-hint">${t('Screen content keeps its proportions, with dark bars when needed. Camera video fills the frame.','O ecrã mantém as proporções, com barras escuras quando necessário. O vídeo da câmara preenche o enquadramento.')}</p><p class="recorder-status" role="status">${t('Devices are off. Prepare a preview first.','Os dispositivos estão desligados. Prepare primeiro a pré-visualização.')}</p><div class="actions"><button class="secondary" data-recorder="release" disabled>${t('Close preview and release devices','Fechar pré-visualização e libertar dispositivos')}</button></div>
    <div class="recorder-camera-controls" hidden><label>${t('Camera size','Tamanho da câmara')}<input name="cameraSize" type="range" min="10" max="65" value="28"></label><div class="form-row"><label>${t('Camera horizontal position (%)','Posição horizontal da câmara (%)')}<input name="cameraX" type="number" min="0" max="100" value="96"></label><label>${t('Camera vertical position (%)','Posição vertical da câmara (%)')}<input name="cameraY" type="number" min="0" max="100" value="96"></label></div><p class="form-hint">${t('Drag the square on the preview; drag its lower-right handle to resize. These controls are not included in the saved video.','Arraste o quadrado na pré-visualização; use o canto inferior direito para redimensionar. Estes controlos não aparecem no vídeo guardado.')}</p></div></section></div>
-   <section class="panel recorder-region" hidden><h2>${t('Select the screen area to record','Escolher a área do ecrã a gravar')}</h2><p>${t('Drag a rectangle over the source below, or enter percentages. Only that area appears in the result above. Choose the area before starting.','Arraste um retângulo na origem abaixo ou introduza percentagens. Só essa área aparece no resultado acima. Escolha a área antes de iniciar.')}</p><div class="recorder-source-stage"><video class="recorder-source" autoplay muted playsinline></video><div class="recorder-crop-box"></div></div><div class="recorder-crop-fields">${[['x','Left (%)','Esquerda (%)',0],['y','Top (%)','Topo (%)',0],['width','Width (%)','Largura (%)',100],['height','Height (%)','Altura (%)',100]].map(([name,en,pt,value])=>`<label>${t(en,pt)}<input name="crop-${name}" type="number" min="${['width','height'].includes(name)?5:0}" max="100" step="1" value="${value}"></label>`).join('')}<button class="secondary" data-recorder="full-area">${t('Use full source','Usar origem completa')}</button></div></section>
    <section class="panel recorder-destination"><h2>${t('2. Save and record','2. Guardar e gravar')}</h2><label>${t('Recording folder','Pasta da gravação')}<input name="directory" maxlength="4096"></label><label class="check"><input name="askFolder" type="checkbox" checked> ${t('Ask for a folder whenever recording starts','Perguntar a pasta ao iniciar cada gravação')}</label><div class="actions"><button class="secondary" data-recorder="folder">${t('Choose folder','Escolher pasta')}</button><button class="secondary" data-recorder="default-folder">${t('Use saved default','Usar pasta predefinida')}</button><button class="secondary" data-recorder="save-folder">${t('Save as default','Guardar como predefinição')}</button></div><p class="form-hint">${t('Video: MP4 (H.264/AAC). Audio: M4A (AAC). The selected folder is used directly. Nothing is uploaded to cloud storage.','Vídeo: MP4 (H.264/AAC). Áudio: M4A (AAC). A pasta escolhida é usada diretamente. Não é enviada nenhuma gravação para a nuvem.')}</p></section>
    <section class="panel"><h2>${t('Local recordings','Gravações locais')}</h2><div class="recorder-files"></div></section>`;
    this.element.querySelector('form').addEventListener('submit',event=>{event.preventDefault();void this.prepare();});
@@ -45,16 +44,19 @@ export class RecorderPanel {
     if(task)void task.catch(error=>this.error(error));
     if(action==='cancel')this.countdownAbort?.abort();
     if(action==='default-folder'){this.folderDirty=false;this.applyPreferences(this.preferences);}
-    if(action==='full-area'&&!this.starting&&!this.id){this.crop=cropRect();this.syncCrop();this.resizeCanvas();}
+    if(action==='edit-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.editingCrop=!this.editingCrop;this.controls();this.positionBoxes();}
+    if(action==='reset-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.resetCrop();}
+    if(action==='full-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.crop=cropRect();this.syncCrop();this.resizeCanvas();}
    });
    this.element.addEventListener('input',event=>{
     const name=event.target.name;
     if(['directory','askFolder'].includes(name))this.folderDirty=true;
-    if(name?.startsWith('crop-')&&!this.id&&!this.starting){this.crop=cropRect(Object.fromEntries(['x','y','width','height'].map(k=>[k,Number(this.$(`[name="crop-${k}"]`).value)/100])));this.syncCrop();this.resizeCanvas();}
+    if(name?.startsWith('crop-')&&!this.id&&!this.starting&&!this.finishing&&!this.preparing&&this.screenVideo){this.crop=editedCrop(this.crop,name.slice(5),Number(event.target.value)/100,this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect);this.syncCrop();this.resizeCanvas();}
     if(['cameraSize','cameraX','cameraY'].includes(name)){this.cameraPosition={size:Number(this.$('[name="cameraSize"]').value)/100,x:Number(this.$('[name="cameraX"]').value)/100,y:Number(this.$('[name="cameraY"]').value)/100};this.syncCamera();}
    });
    this.element.addEventListener('change',event=>{if(event.target.name==='aspect')this.changeAspect(event.target.value);this.controls();});
    this.$('.recorder-source-stage').addEventListener('pointerdown',event=>this.selectRegion(event));
+   this.$('.recorder-crop-box').addEventListener('keydown',event=>this.cropKey(event));
    this.$('.recorder-camera-box').addEventListener('pointerdown',event=>this.moveCamera(event));
    this.$('.recorder-camera-box').addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const delta=event.shiftKey?.1:.01;this.cameraPosition.x=Math.max(0,Math.min(1,this.cameraPosition.x+(event.key==='ArrowRight'?delta:event.key==='ArrowLeft'?-delta:0)));this.cameraPosition.y=Math.max(0,Math.min(1,this.cameraPosition.y+(event.key==='ArrowDown'?delta:event.key==='ArrowUp'?-delta:0)));this.syncCamera();});
    window.addEventListener('resize',()=>this.positionBoxes());
@@ -101,8 +103,14 @@ export class RecorderPanel {
   this.$('[data-recorder="cancel"]').hidden=!this.starting;
   for(const control of this.element.querySelectorAll('.recorder-destination input,.recorder-destination .actions button'))control.disabled=locked||this.folderBusy;
   for(const control of this.element.querySelectorAll('.recorder-crop-fields input,.recorder-crop-fields button'))control.disabled=locked;
-  this.$('.recorder-region').hidden=!this.screenVideo||!['screen','screen-camera'].includes(this.config?.mode);
-  const cameraOverlay=prepared&&this.config?.mode==='screen-camera'&&(!this.production||this.production.values.layout==='pip')&&!this.production?.clip;
+  const canCrop=Boolean(this.screenVideo&&['screen','screen-camera'].includes(this.config?.mode)),editing=canCrop&&Boolean(this.editingCrop)&&!locked;
+  this.$('.recorder-region').hidden=!editing;this.$('.recorder-stage').hidden=editing;
+  this.$('.recorder-framing-actions').hidden=!canCrop;
+  const framing=this.$('[data-recorder="edit-area"]');framing.disabled=locked;framing.textContent=editing?t('Show recording preview','Ver resultado da gravação'):t('Adjust recording area','Enquadrar área a gravar');framing.setAttribute?.('aria-pressed',String(editing));
+  this.$('.recorder-preview-panel>h2').textContent=editing?t('Select the screen area to record','Escolher a área do ecrã a gravar'):t('Preview of the saved result','Pré-visualização do resultado guardado');
+  this.$('.recorder-crop-box').setAttribute?.('aria-disabled',String(locked));
+  for(const handle of this.element.querySelectorAll('[data-crop-handle]'))handle.disabled=locked;
+  const cameraOverlay=prepared&&!editing&&this.config?.mode==='screen-camera'&&(!this.production||this.production.values.layout==='pip')&&!this.production?.clip;
   this.$('.recorder-camera-controls').hidden=!cameraOverlay;
   this.$('.recorder-camera-box').hidden=!cameraOverlay;
   this.$('.recorder-audio-only').hidden=!prepared||this.config?.mode!=='audio';
@@ -144,7 +152,7 @@ export class RecorderPanel {
    this.screenVideo=await video(this.screen);this.cameraVideo=await video(this.device);
    this.captureMimeType=(mode==='audio'?['audio/webm;codecs=opus','audio/webm']:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']).find(type=>MediaRecorder.isTypeSupported(type));
    if(!this.captureMimeType)throw Error(t('This browser cannot record WebM. Use the Windows Electron edition or a compatible browser.','Este navegador não consegue gravar WebM. Use a edição Electron do Windows ou um navegador compatível.'));
-   this.crop=cropRect();this.canvas=document.createElement('canvas');this.resizeCanvas();this.syncCrop();
+   this.crop=aspectCrop(this.screenVideo?.videoWidth||1280,this.screenVideo?.videoHeight||720,this.config.aspect);this.editingCrop=['screen','screen-camera'].includes(mode);this.canvas=document.createElement('canvas');this.resizeCanvas();this.syncCrop();
    // VP8 cannot signal later frame color changes. Keep its canvas on the
    // software sRGB path so GPU/CPU readback cannot change range mid-recording.
    if(mode!=='audio'&&!this.captureMimeType.includes('vp9'))this.canvas.getContext('2d',{colorSpace:'srgb',willReadFrequently:true});
@@ -177,11 +185,12 @@ export class RecorderPanel {
  changeAspect(value){
   if(this.starting||this.id||this.finishing||this.preparing||this.config?.mode==='audio')return;
   if(!recordingAspects.includes(value))return;
-  if(this.config){this.config.aspect=value;this.resizeCanvas();if(this.output)this.draw();}
+  this.pointerCleanup?.();
+  if(this.config){this.config.aspect=value;if(this.screenVideo&&['screen','screen-camera'].includes(this.config.mode)){this.crop=aspectCrop(this.screenVideo.videoWidth,this.screenVideo.videoHeight,value,this.crop);this.editingCrop=true;this.syncCrop();}this.resizeCanvas();if(this.output)this.draw();}
  }
  resizeCanvas(){
   if(!this.canvas)return;const source=['screen','screen-camera'].includes(this.config.mode)?this.screenVideo:this.cameraVideo;
-  const size=frameSize(source?.videoWidth||1280,source?.videoHeight||720,['screen','screen-camera'].includes(this.config.mode)?this.crop:{},this.config.quality,this.config.aspect);this.canvas.width=size.width;this.canvas.height=size.height;this.$('.recorder-frame-size').textContent=`${size.width} × ${size.height}`;this.positionBoxes();
+  const size=frameSize(source?.videoWidth||1280,source?.videoHeight||720,['screen','screen-camera'].includes(this.config.mode)?this.crop:{},this.config.quality,this.config.aspect);if(this.canvas.width!==size.width)this.canvas.width=size.width;if(this.canvas.height!==size.height)this.canvas.height=size.height;this.$('.recorder-frame-size').textContent=`${size.width} × ${size.height}`;const stage=this.$('.recorder-stage');if(stage.style){stage.style.aspectRatio=`${size.width} / ${size.height}`;stage.style.maxWidth=`calc(60vh * ${size.width/size.height})`;}if(this.screenVideo?.videoWidth){const sourceStage=this.$('.recorder-source-stage');if(sourceStage.style){sourceStage.style.aspectRatio=`${this.screenVideo.videoWidth} / ${this.screenVideo.videoHeight}`;sourceStage.style.maxWidth=`calc(60vh * ${this.screenVideo.videoWidth/this.screenVideo.videoHeight})`;}}this.positionBoxes();
  }
  draw(){
   const ctx=this.canvas.getContext('2d'),w=this.canvas.width,h=this.canvas.height;
@@ -222,7 +231,8 @@ export class RecorderPanel {
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error(t('The PNG image could not be created. Try again.','Não foi possível criar a imagem PNG. Tente novamente.'))),'image/png'));
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Streamland-frame-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';try{link.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),10000);}
  }
- syncCrop(){for(const name of ['x','y','width','height'])this.$(`[name="crop-${name}"]`).value=Math.round(this.crop[name]*100);this.positionBoxes();}
+ syncCrop(){for(const name of ['x','y','width','height']){const field=this.$(`[name="crop-${name}"]`);field.value=Number((this.crop[name]*100).toFixed(2));if(name==='width'||name==='height')field.min=Math.min(5,this.crop[name]*100);}this.positionBoxes();}
+ resetCrop(){if(!this.screenVideo)return;this.crop=aspectCrop(this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect);this.syncCrop();this.resizeCanvas();}
  syncCamera(){this.cameraPosition=normalizedCameraPosition(this.cameraPosition);for(const [field,key]of [['cameraSize','size'],['cameraX','x'],['cameraY','y']])this.$(`[name="${field}"]`).value=Math.round(this.cameraPosition[key]*100);this.positionBoxes();}
  positionBoxes(){
   if(!this.canvas||!this.element.isConnected)return;
@@ -232,12 +242,36 @@ export class RecorderPanel {
   if(this.screenVideo?.videoWidth){const source=this.$('.recorder-source-stage'),b=source.getBoundingClientRect(),r=containedRect(b,this.screenVideo.videoWidth,this.screenVideo.videoHeight);place(this.$('.recorder-crop-box'),{x:r.left-b.left+this.crop.x*r.width,y:r.top-b.top+this.crop.y*r.height,width:this.crop.width*r.width,height:this.crop.height*r.height});}
  }
  pointerSession(event,move){
-  event.preventDefault();const target=event.currentTarget;target.setPointerCapture(event.pointerId);const onMove=e=>move(e),end=()=>{target.removeEventListener('pointermove',onMove);target.removeEventListener('pointerup',end);target.removeEventListener('pointercancel',end);};target.addEventListener('pointermove',onMove);target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);target.addEventListener('lostpointercapture',end,{once:true});
+  event.preventDefault();this.pointerCleanup?.();const target=event.currentTarget,id=event.pointerId;
+  const onMove=e=>{if(e.pointerId===id)move(e);},end=e=>{
+   if(e&&e.pointerId!==id)return;
+   target.removeEventListener('pointermove',onMove);target.removeEventListener('pointerup',end);target.removeEventListener('pointercancel',end);target.removeEventListener('lostpointercapture',end);
+   if(this.pointerCleanup===end)this.pointerCleanup=null;
+   if(target.hasPointerCapture?.(id))target.releasePointerCapture(id);
+  };
+  target.setPointerCapture(id);target.addEventListener('pointermove',onMove);target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);target.addEventListener('lostpointercapture',end);this.pointerCleanup=end;
  }
  selectRegion(event){
-  if(!this.screenVideo||this.id||this.starting||this.preparing||event.button!==0)return;
-  const b=containedRect(this.$('.recorder-source-stage').getBoundingClientRect(),this.screenVideo.videoWidth,this.screenVideo.videoHeight),point=e=>({x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))}),start=point(event);
-  this.pointerSession(event,e=>{if(!this.screenVideo||this.id||this.starting||this.preparing||this.finishing)return;this.crop=selectionRect(start,point(e));this.syncCrop();this.resizeCanvas();});
+  if(!this.screenVideo||this.id||this.starting||this.preparing||this.finishing||event.button!==0)return;
+  const source=this.screenVideo,generation=this.generation,b=containedRect(this.$('.recorder-source-stage').getBoundingClientRect(),source.videoWidth,source.videoHeight);
+  if(!(b.width>0&&b.height>0)||event.clientX<b.left||event.clientX>b.left+b.width||event.clientY<b.top||event.clientY>b.top+b.height)return;
+  const point=e=>({x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))}),start=point(event),handle=event.target?.closest?.('[data-crop-handle]')?.dataset.cropHandle;
+  const inside=start.x>=this.crop.x&&start.x<=this.crop.x+this.crop.width&&start.y>=this.crop.y&&start.y<=this.crop.y+this.crop.height;
+  const fixed=this.config?.aspect&&this.config.aspect!=='original';
+  if(fixed&&!inside&&!handle)this.crop=movedCrop(this.crop,start.x-this.crop.x-this.crop.width/2,start.y-this.crop.y-this.crop.height/2);
+  const initial={...this.crop},draw=!fixed&&!handle&&(!inside||event.shiftKey);
+  this.syncCrop();
+  this.pointerSession(event,e=>{
+   if(this.generation!==generation||this.screenVideo!==source||this.id||this.starting||this.preparing||this.finishing)return;
+   const p=point(e),dx=(e.clientX-event.clientX)/b.width,dy=(e.clientY-event.clientY)/b.height;
+   this.crop=handle?resizedCrop(initial,handle,dx,dy,source.videoWidth,source.videoHeight,this.config?.aspect):draw?selectionRect(start,p):movedCrop(initial,dx,dy);
+   this.syncCrop();this.resizeCanvas();
+  });
+ }
+ cropKey(event){
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)||!this.screenVideo||this.id||this.starting||this.preparing||this.finishing)return;
+  event.preventDefault();const step=event.shiftKey?.05:.01,dx=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,dy=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0,handle=event.target?.closest?.('[data-crop-handle]')?.dataset.cropHandle;
+  this.crop=handle?resizedCrop(this.crop,handle,dx,dy,this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect):movedCrop(this.crop,dx,dy);this.syncCrop();this.resizeCanvas();
  }
  moveCamera(event){
   if(!this.output||event.button!==0)return;const b=containedRect(this.$('.recorder-stage').getBoundingClientRect(),this.canvas.width,this.canvas.height),r=cameraRect(this.cameraPosition,b.width,b.height),start={...this.cameraPosition},resize=Boolean(event.target.closest('[data-recorder="resize-camera"]'));
@@ -245,7 +279,7 @@ export class RecorderPanel {
  }
  async start(){
   if(!this.output||this.id||this.starting||this.finishing||this.folderBusy||this.production?.bumpers?.libraryBusy)return;
-  this.starting=true;this.recordingError=null;const generation=this.generation;this.startDone=new Promise(resolve=>{this.resolveStart=resolve;});this.controls();this.countdownAbort=new AbortController();
+  this.starting=true;this.editingCrop=false;this.recordingError=null;const generation=this.generation;this.startDone=new Promise(resolve=>{this.resolveStart=resolve;});this.controls();this.countdownAbort=new AbortController();
   try{
    let directory=this.$('[name="directory"]').value;if(this.$('[name="askFolder"]').checked||!directory){directory=await this.chooseFolder();if(directory===null)return;}
    if(generation!==this.generation||this.countdownAbort.signal.aborted||!this.output)return;
@@ -293,6 +327,7 @@ export class RecorderPanel {
  }
  async recover(id){await this.api(`/api/recordings/${id}/finish`,{});const message=t('Recording recovered.','Gravação recuperada.');if(!this.id&&!this.starting&&!this.finishing)this.status(message);try{await this.reloadFiles();this.toast(message);}catch{this.toast(t('Recording recovered, but the file list could not be refreshed. Open this page again to refresh it.','Gravação recuperada, mas não foi possível atualizar a lista de ficheiros. Volte a abrir esta página para a atualizar.'),true);}}
  releaseDevices(){
+  this.pointerCleanup?.();
   clearInterval(this.drawTimer);clearInterval(this.meterTimer);clearInterval(this.elapsedTimer);
   this.production?.stopVisuals();this.clipAudio?.disconnect();this.clipAudio=null;this.audioInputs=[];this.audioMix=null;
   for(const stream of [...this.streams,...(this.output?[this.output]:[])])for(const track of stream.getTracks())track.stop();
