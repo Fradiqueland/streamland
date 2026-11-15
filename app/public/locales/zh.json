@@ -536,5 +536,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "平台未确认连接。请重新连接聊天。",
   "Resposta confirmada pela plataforma.": "平台已确认回复。",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "请在账号设置中打开授权链接以完成登录。",
-  "Ligue este chat antes de responder.": "请先连接聊天再回复。"
+  "Ligue este chat antes de responder.": "请先连接聊天再回复。",
+  "Enquadrar área a gravar": "调整录制区域",
+  "Ver resultado da gravação": "查看录制效果",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "拖动选定区域可移动位置。拖动边缘或角点可调整大小。",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "使用方向键移动录制区域。按住 Shift 可增大移动步长。",
+  "Redimensionar área de gravação": "调整录制区域大小",
+  "Repor área de gravação": "重置录制区域"
 }

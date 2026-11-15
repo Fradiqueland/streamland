@@ -536,5 +536,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "कनेक्शन की पुष्टि नहीं हुई। चैट फिर जोड़ें।",
   "Resposta confirmada pela plataforma.": "प्लेटफ़ॉर्म ने जवाब की पुष्टि की।",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "साइन इन पूरा करने के लिए खाते में अनुमति लिंक खोलें।",
-  "Ligue este chat antes de responder.": "जवाब देने से पहले चैट जोड़ें।"
+  "Ligue este chat antes de responder.": "जवाब देने से पहले चैट जोड़ें।",
+  "Enquadrar área a gravar": "रिकॉर्डिंग क्षेत्र समायोजित करें",
+  "Ver resultado da gravação": "रिकॉर्डिंग का पूर्वावलोकन देखें",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "चयनित क्षेत्र को खींचकर खिसकाएँ। आकार बदलने के लिए किनारा या कोना खींचें।",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "तीर कुंजियों से रिकॉर्डिंग क्षेत्र खिसकाएँ। बड़े चरणों के लिए Shift दबाए रखें।",
+  "Redimensionar área de gravação": "रिकॉर्डिंग क्षेत्र का आकार बदलें",
+  "Repor área de gravação": "रिकॉर्डिंग क्षेत्र रीसेट करें"
 }

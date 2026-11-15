@@ -1,4 +1,7 @@
-# Streamland 1.5.2
+# Streamland 1.5.3
+
+No **Gravador de vídeo e áudio**, a área ajusta-se no próprio painel de pré-visualização. Ao preparar a captura e escolher 9:16 ou outra proporção, o enquadramento fica pré-selecionado nesse formato. Arraste a seleção para a mover e use as bordas ou cantos para redimensionar, mantendo a proporção. **Ver resultado da gravação** mostra o vídeo final; **Enquadrar área a gravar** regressa ao editor. **Repor área de gravação** restaura a seleção automática. **Usar origem completa** continua disponível para incluir todo o ecrã com barras. A gravação e a finalização bloqueiam a edição.
+
 
 O instalador Windows inclui o Electron 45.3.3. No Mac, a aplicação inclui o Node.js 24.22.3. Ambas as edições incluem FFmpeg e FFprobe 9.0.2 e yt-dlp 2026.10.26. Os caminhos e as contas dos projetos existentes são reutilizados.
 

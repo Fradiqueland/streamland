@@ -992,5 +992,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "The chat connection was not confirmed. Reconnect the chat.",
   "Resposta confirmada pela plataforma.": "Reply confirmed by the platform.",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "Open the authorization link in Accounts to finish signing in.",
-  "Ligue este chat antes de responder.": "Connect this chat before replying."
+  "Ligue este chat antes de responder.": "Connect this chat before replying.",
+  "Enquadrar área a gravar": "Adjust recording area",
+  "Ver resultado da gravação": "Show recording preview",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "Drag the selected area to move it. Drag an edge or corner to resize it.",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "Move the recording area with arrow keys. Hold Shift for larger steps.",
+  "Redimensionar área de gravação": "Resize recording area",
+  "Repor área de gravação": "Reset recording area"
 }

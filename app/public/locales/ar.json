@@ -536,5 +536,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "لم يتم تأكيد الاتصال. أعد ربط الدردشة.",
   "Resposta confirmada pela plataforma.": "أكّدت المنصة الرد.",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "افتح رابط التفويض في الحسابات لإكمال تسجيل الدخول.",
-  "Ligue este chat antes de responder.": "اربط الدردشة قبل الرد."
+  "Ligue este chat antes de responder.": "اربط الدردشة قبل الرد.",
+  "Enquadrar área a gravar": "ضبط منطقة التسجيل",
+  "Ver resultado da gravação": "عرض معاينة التسجيل",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "اسحب المنطقة المحددة لتحريكها. اسحب حافة أو زاوية لتغيير حجمها.",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "حرّك منطقة التسجيل بمفاتيح الأسهم. اضغط Shift للتحريك بخطوات أكبر.",
+  "Redimensionar área de gravação": "تغيير حجم منطقة التسجيل",
+  "Repor área de gravação": "إعادة ضبط منطقة التسجيل"
 }

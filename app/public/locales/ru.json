@@ -536,5 +536,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "Подключение не подтверждено. Подключите чат заново.",
   "Resposta confirmada pela plataforma.": "Платформа подтвердила ответ.",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "Откройте ссылку авторизации в разделе аккаунтов, чтобы завершить вход.",
-  "Ligue este chat antes de responder.": "Перед ответом подключите этот чат."
+  "Ligue este chat antes de responder.": "Перед ответом подключите этот чат.",
+  "Enquadrar área a gravar": "Настроить область записи",
+  "Ver resultado da gravação": "Показать результат записи",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "Перетащите выделенную область, чтобы переместить её. Потяните край или угол, чтобы изменить размер.",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "Перемещайте область записи стрелками. Удерживайте Shift для большего шага.",
+  "Redimensionar área de gravação": "Изменить размер области записи",
+  "Repor área de gravação": "Сбросить область записи"
 }

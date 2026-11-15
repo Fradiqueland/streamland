@@ -536,5 +536,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "La plataforma no confirmó la conexión. Vuelve a conectar el chat.",
   "Resposta confirmada pela plataforma.": "La plataforma confirmó la respuesta.",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "Abre el enlace de autorización en Cuentas para terminar de iniciar sesión.",
-  "Ligue este chat antes de responder.": "Conecta este chat antes de responder."
+  "Ligue este chat antes de responder.": "Conecta este chat antes de responder.",
+  "Enquadrar área a gravar": "Ajustar el área de grabación",
+  "Ver resultado da gravação": "Ver resultado de la grabación",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "Arrastra el área seleccionada para moverla. Arrastra un borde o una esquina para cambiar su tamaño.",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "Mueve el área de grabación con las flechas. Mantén pulsada Mayús para dar pasos mayores.",
+  "Redimensionar área de gravação": "Cambiar tamaño del área de grabación",
+  "Repor área de gravação": "Restablecer el área de grabación"
 }

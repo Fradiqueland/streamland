@@ -536,5 +536,11 @@
   "A ligação do chat não foi confirmada. Volte a ligar o chat.": "Koneksi belum dikonfirmasi. Hubungkan kembali chat.",
   "Resposta confirmada pela plataforma.": "Balasan dikonfirmasi oleh platform.",
   "Abra a ligação de autorização em Contas para concluir a sessão.": "Buka tautan otorisasi di Akun untuk menyelesaikan proses masuk.",
-  "Ligue este chat antes de responder.": "Hubungkan chat sebelum membalas."
+  "Ligue este chat antes de responder.": "Hubungkan chat sebelum membalas.",
+  "Enquadrar área a gravar": "Sesuaikan area rekaman",
+  "Ver resultado da gravação": "Lihat pratinjau rekaman",
+  "Arraste a área selecionada para a mover. Arraste uma borda ou um canto para redimensionar.": "Seret area yang dipilih untuk memindahkannya. Seret tepi atau sudut untuk mengubah ukurannya.",
+  "Mova a área de gravação com as setas. Use Shift para passos maiores.": "Pindahkan area rekaman dengan tombol panah. Tahan Shift untuk langkah lebih besar.",
+  "Redimensionar área de gravação": "Ubah ukuran area rekaman",
+  "Repor área de gravação": "Atur ulang area rekaman"
 }

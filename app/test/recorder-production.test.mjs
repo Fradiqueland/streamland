@@ -104,6 +104,7 @@ test('silent recorder clips stay muted and never create an audio context or add 
 
 test('recorder composition exposes square camera handles only for pip and keeps audio-only controls separate',async t=>{
  const {panel,tools,node}=preparedFixture(t);await panel.prepare();
+ assert.equal(node('.recorder-region').hidden,false);assert.equal(node('.recorder-camera-box').hidden,true);panel.editingCrop=false;panel.controls();
  for(const layout of ['pip','split','camera','screen']){tools.values.layout=layout;panel.controls();assert.equal(node('.recorder-camera-box').hidden,layout!=='pip');assert.equal(node('.recorder-camera-controls').hidden,layout!=='pip');}
  tools.values.layout='pip';tools.clip={};panel.controls();assert.equal(node('.recorder-camera-box').hidden,true);tools.clip=null;
  node('[name="sound"]').value='microphone';panel.controls();assert.equal(node('[name="micVolume"]').disabled,false);assert.equal(node('[name="screenVolume"]').disabled,true);
