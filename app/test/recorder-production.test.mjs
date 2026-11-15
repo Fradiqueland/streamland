@@ -75,7 +75,7 @@ function preparedFixture(t,{sound='both',mode='screen-camera'}={}){
  replaceGlobal(t,'AudioContext',AudioContext);replaceGlobal(t,'MediaStream',Stream);replaceGlobal(t,'MediaRecorder',MediaRecorder);replaceGlobal(t,'window',{MediaRecorder});
  replaceGlobal(t,'navigator',{mediaDevices:{getDisplayMedia:async()=>screen,getUserMedia:async()=>device,enumerateDevices:async()=>[]}});
  replaceGlobal(t,'setInterval',(callback,delay)=>{const id=++intervalId;intervals.set(id,{callback,delay});return id;});replaceGlobal(t,'clearInterval',id=>intervals.delete(id));
- replaceGlobal(t,'document',{createElement(tag){if(tag==='canvas')return {width:0,height:0,getContext:()=>ctx,captureStream:()=>new Stream([new Track('video')])};assert.equal(tag,'video');const video={id:'clip',videoWidth:1000,videoHeight:600,paused:true,ended:false,src:'',muted:false,async play(){this.paused=false;},pause(){this.paused=true;},set srcObject(stream){this.stream=stream;if(stream)this.id=stream.id;},get srcObject(){return this.stream;}};videos.push(video);return video;}});
+ replaceGlobal(t,'document',{createElement(tag){if(tag==='canvas')return {width:0,height:0,getContext:()=>ctx,captureStream:()=>new Stream([new Track('video')])};assert.equal(tag,'video');const video=Object.assign(new EventTarget(),{id:'clip',videoWidth:1000,videoHeight:600,paused:true,ended:false,src:'',muted:false,async play(){this.paused=false;},pause(){this.paused=true;},set srcObject(stream){this.stream=stream;if(stream)this.id=stream.id;},get srcObject(){return this.stream;}});videos.push(video);return video;}});
  t.mock.method(URL,'createObjectURL',()=> 'blob:recorder-clip');t.mock.method(URL,'revokeObjectURL',url=>revoked.push(url));
  return {panel,tools,node,intervals,audioContexts,screen,device,videos,revoked,requests,messages,ctx};
 }
@@ -146,4 +146,16 @@ test('a null PNG encoder result rejects the real snapshot and reaches the produc
  t.mock.method(URL,'createObjectURL',()=>assert.fail('A failed PNG must not create a download URL'));
  const button={dataset:{production:'snapshot'}},creating=tools.action(button);assert.equal(button.disabled,true);assert.equal(typeof encode,'function');assert.deepEqual(messages,[]);encode(null);await creating;
  assert.equal(button.disabled,false);assert.equal(messages.length,1);assert.equal(messages[0].error,true);assert.match(messages[0].message,/PNG/);
+});
+
+
+test('a real resize event on a prepared source keeps its recording crop in the selected ratio',async t=>{
+ const {panel,node}=preparedFixture(t,{sound:'none',mode:'screen'});node('[name="aspect"]').value='9:16';await panel.prepare();const output=panel.output;
+ panel.screenVideo.videoWidth=1280;panel.screenVideo.videoHeight=720;panel.screenVideo.dispatchEvent(new Event('resize'));
+ assert.ok(Math.abs(panel.crop.width*1280/(panel.crop.height*720)-9/16)<1e-9);assert.equal(panel.output,output);assert.deepEqual([panel.canvas.width,panel.canvas.height],[720,1280]);
+});
+
+test('preparing screen framing reveals the interactive area without requiring a search down the page',async t=>{
+ const {panel,node}=preparedFixture(t,{sound:'none',mode:'screen'});const calls=[];node('.recorder-source-stage').scrollIntoView=options=>calls.push(options);
+ await panel.prepare();assert.equal(calls.length,1);assert.equal(calls[0].block,'nearest');
 });

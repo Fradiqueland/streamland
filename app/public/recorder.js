@@ -2,7 +2,7 @@ import {language,localeTag,localized} from './i18n.js';
 import {ProductionTools,layoutRects} from './live-production.js';
 import {RecordingUpload} from './recording-upload.js';
 export {RecordingUpload} from './recording-upload.js';
-import {cropRect,cameraRect,cameraPosition as normalizedCameraPosition,resizedCameraPosition,frameSize,containedRect,selectionRect,recordingAspects,aspectCrop,movedCrop,resizedCrop,editedCrop} from './recorder-geometry.js';
+import {cropRect,cameraRect,cameraPosition as normalizedCameraPosition,resizedCameraPosition,frameSize,containedRect,selectionRect,recordingAspects,aspectCrop,movedCrop,resizedCrop,editedCrop,refittedCrop} from './recorder-geometry.js';
 const t=localized;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const elapsed=ms=>{const s=Math.floor(ms/1000);return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;};
@@ -46,12 +46,12 @@ export class RecorderPanel {
     if(action==='default-folder'){this.folderDirty=false;this.applyPreferences(this.preferences);}
     if(action==='edit-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.editingCrop=!this.editingCrop;this.controls();this.positionBoxes();}
     if(action==='reset-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.resetCrop();}
-    if(action==='full-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.crop=cropRect();this.syncCrop();this.resizeCanvas();}
+    if(action==='full-area'&&!this.starting&&!this.id&&!this.finishing&&!this.preparing){this.fullSource=true;this.crop=cropRect();this.syncCrop();this.resizeCanvas();}
    });
    this.element.addEventListener('input',event=>{
     const name=event.target.name;
     if(['directory','askFolder'].includes(name))this.folderDirty=true;
-    if(name?.startsWith('crop-')&&!this.id&&!this.starting&&!this.finishing&&!this.preparing&&this.screenVideo){this.crop=editedCrop(this.crop,name.slice(5),Number(event.target.value)/100,this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect);this.syncCrop();this.resizeCanvas();}
+    if(name?.startsWith('crop-')&&!this.id&&!this.starting&&!this.finishing&&!this.preparing&&this.screenVideo){this.fullSource=false;this.crop=editedCrop(this.crop,name.slice(5),Number(event.target.value)/100,this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect);this.syncCrop();this.resizeCanvas();}
     if(['cameraSize','cameraX','cameraY'].includes(name)){this.cameraPosition={size:Number(this.$('[name="cameraSize"]').value)/100,x:Number(this.$('[name="cameraX"]').value)/100,y:Number(this.$('[name="cameraY"]').value)/100};this.syncCamera();}
    });
    this.element.addEventListener('change',event=>{if(event.target.name==='aspect')this.changeAspect(event.target.value);this.controls();});
@@ -150,9 +150,10 @@ export class RecorderPanel {
    if(!current())throw Error('Preview cancelled');
    const video=async stream=>{if(!stream?.getVideoTracks().length)return null;const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=stream;this.videoElements||=[];this.videoElements.push(v);await v.play();if(!current())throw Error('Preview cancelled');return v;};
    this.screenVideo=await video(this.screen);this.cameraVideo=await video(this.device);
+   for(const source of this.videoElements||[])source.addEventListener?.('resize',()=>this.sourceResized(source,generation));
    this.captureMimeType=(mode==='audio'?['audio/webm;codecs=opus','audio/webm']:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']).find(type=>MediaRecorder.isTypeSupported(type));
    if(!this.captureMimeType)throw Error(t('This browser cannot record WebM. Use the Windows Electron edition or a compatible browser.','Este navegador não consegue gravar WebM. Use a edição Electron do Windows ou um navegador compatível.'));
-   this.crop=aspectCrop(this.screenVideo?.videoWidth||1280,this.screenVideo?.videoHeight||720,this.config.aspect);this.editingCrop=['screen','screen-camera'].includes(mode);this.canvas=document.createElement('canvas');this.resizeCanvas();this.syncCrop();
+   this.fullSource=false;this.crop=aspectCrop(this.screenVideo?.videoWidth||1280,this.screenVideo?.videoHeight||720,this.config.aspect);this.editingCrop=['screen','screen-camera'].includes(mode);this.canvas=document.createElement('canvas');this.resizeCanvas();this.syncCrop();
    // VP8 cannot signal later frame color changes. Keep its canvas on the
    // software sRGB path so GPU/CPU readback cannot change range mid-recording.
    if(mode!=='audio'&&!this.captureMimeType.includes('vp9'))this.canvas.getContext('2d',{colorSpace:'srgb',willReadFrequently:true});
@@ -175,7 +176,7 @@ export class RecorderPanel {
    this.status(t('Preview ready. Choose the area, camera position and folder, then start recording.','Pré-visualização pronta. Escolha a área, a posição da câmara e a pasta e inicie a gravação.'));
    this.syncCamera();void this.listDevices(generation);
   }catch(error){if(current()){this.releaseDevices();this.error(error);}}
-  finally{if(current()){this.preparing=false;this.controls();this.positionBoxes();}}
+  finally{if(current()){this.preparing=false;this.controls();this.positionBoxes();if(this.output&&this.editingCrop)this.$('.recorder-source-stage').scrollIntoView?.({block:'nearest',behavior:'smooth'});}}
  }
  async listDevices(generation){
   const request=this.deviceListRequest=(this.deviceListRequest||0)+1;
@@ -186,11 +187,27 @@ export class RecorderPanel {
   if(this.starting||this.id||this.finishing||this.preparing||this.config?.mode==='audio')return;
   if(!recordingAspects.includes(value))return;
   this.pointerCleanup?.();
-  if(this.config){this.config.aspect=value;if(this.screenVideo&&['screen','screen-camera'].includes(this.config.mode)){this.crop=aspectCrop(this.screenVideo.videoWidth,this.screenVideo.videoHeight,value,this.crop);this.editingCrop=true;this.syncCrop();}this.resizeCanvas();if(this.output)this.draw();}
+  if(this.config){this.fullSource=false;this.config.aspect=value;if(this.screenVideo&&['screen','screen-camera'].includes(this.config.mode)){this.crop=aspectCrop(this.screenVideo.videoWidth,this.screenVideo.videoHeight,value,this.crop);this.editingCrop=true;this.syncCrop();}this.resizeCanvas();if(this.output)this.draw();}
+ }
+ sourceResized(video,generation){
+  if(generation!==this.generation||!this.canvas||this.preparing||this.releaseDone||!video?.videoWidth||!video.videoHeight)return;
+  const screen=['screen','screen-camera'].includes(this.config?.mode);
+  if(video!==(screen?this.screenVideo:this.cameraVideo))return;
+  this.pointerCleanup?.();
+  if(screen&&!this.fullSource)this.crop=refittedCrop(video.videoWidth,video.videoHeight,this.config.aspect,this.crop);
+  if(!this.id&&!this.starting&&!this.finishing)this.resizeCanvas();else{this.updatePreviewGeometry();this.positionBoxes();}
+  this.syncCrop();if(this.output)this.draw();
  }
  resizeCanvas(){
   if(!this.canvas)return;const source=['screen','screen-camera'].includes(this.config.mode)?this.screenVideo:this.cameraVideo;
-  const size=frameSize(source?.videoWidth||1280,source?.videoHeight||720,['screen','screen-camera'].includes(this.config.mode)?this.crop:{},this.config.quality,this.config.aspect);if(this.canvas.width!==size.width)this.canvas.width=size.width;if(this.canvas.height!==size.height)this.canvas.height=size.height;this.$('.recorder-frame-size').textContent=`${size.width} × ${size.height}`;const stage=this.$('.recorder-stage');if(stage.style){stage.style.aspectRatio=`${size.width} / ${size.height}`;stage.style.maxWidth=`calc(60vh * ${size.width/size.height})`;}if(this.screenVideo?.videoWidth){const sourceStage=this.$('.recorder-source-stage');if(sourceStage.style){sourceStage.style.aspectRatio=`${this.screenVideo.videoWidth} / ${this.screenVideo.videoHeight}`;sourceStage.style.maxWidth=`calc(60vh * ${this.screenVideo.videoWidth/this.screenVideo.videoHeight})`;}}this.positionBoxes();
+  const size=frameSize(source?.videoWidth||1280,source?.videoHeight||720,['screen','screen-camera'].includes(this.config.mode)?this.crop:{},this.config.quality,this.config.aspect);
+  if(this.canvas.width!==size.width)this.canvas.width=size.width;if(this.canvas.height!==size.height)this.canvas.height=size.height;
+  this.$('.recorder-frame-size').textContent=`${size.width} × ${size.height}`;this.updatePreviewGeometry();this.positionBoxes();
+ }
+ updatePreviewGeometry(){
+  const stage=this.$('.recorder-stage'),{width,height}=this.canvas;
+  if(stage.style){stage.style.aspectRatio=`${width} / ${height}`;stage.style.maxWidth=`calc(60vh * ${width/height})`;}
+  if(this.screenVideo?.videoWidth){const source=this.$('.recorder-source-stage'),{videoWidth:w,videoHeight:h}=this.screenVideo;if(source.style){source.style.aspectRatio=`${w} / ${h}`;source.style.maxWidth=`calc(60vh * ${w/h})`;}}
  }
  draw(){
   const ctx=this.canvas.getContext('2d'),w=this.canvas.width,h=this.canvas.height;
@@ -232,7 +249,7 @@ export class RecorderPanel {
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Streamland-frame-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';try{link.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),10000);}
  }
  syncCrop(){for(const name of ['x','y','width','height']){const field=this.$(`[name="crop-${name}"]`);field.value=Number((this.crop[name]*100).toFixed(2));if(name==='width'||name==='height')field.min=Math.min(5,this.crop[name]*100);}this.positionBoxes();}
- resetCrop(){if(!this.screenVideo)return;this.crop=aspectCrop(this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect);this.syncCrop();this.resizeCanvas();}
+ resetCrop(){if(!this.screenVideo)return;this.pointerCleanup?.();this.fullSource=false;this.crop=aspectCrop(this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect);this.syncCrop();this.resizeCanvas();}
  syncCamera(){this.cameraPosition=normalizedCameraPosition(this.cameraPosition);for(const [field,key]of [['cameraSize','size'],['cameraX','x'],['cameraY','y']])this.$(`[name="${field}"]`).value=Math.round(this.cameraPosition[key]*100);this.positionBoxes();}
  positionBoxes(){
   if(!this.canvas||!this.element.isConnected)return;
@@ -252,26 +269,26 @@ export class RecorderPanel {
   target.setPointerCapture(id);target.addEventListener('pointermove',onMove);target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);target.addEventListener('lostpointercapture',end);this.pointerCleanup=end;
  }
  selectRegion(event){
-  if(!this.screenVideo||this.id||this.starting||this.preparing||this.finishing||event.button!==0)return;
+  if(!this.screenVideo||this.id||this.starting||this.preparing||this.finishing||event.button!==0||event.isPrimary===false)return;
   const source=this.screenVideo,generation=this.generation,b=containedRect(this.$('.recorder-source-stage').getBoundingClientRect(),source.videoWidth,source.videoHeight);
   if(!(b.width>0&&b.height>0)||event.clientX<b.left||event.clientX>b.left+b.width||event.clientY<b.top||event.clientY>b.top+b.height)return;
   const point=e=>({x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))}),start=point(event),handle=event.target?.closest?.('[data-crop-handle]')?.dataset.cropHandle;
   const inside=start.x>=this.crop.x&&start.x<=this.crop.x+this.crop.width&&start.y>=this.crop.y&&start.y<=this.crop.y+this.crop.height;
   const fixed=this.config?.aspect&&this.config.aspect!=='original';
   if(fixed&&!inside&&!handle)this.crop=movedCrop(this.crop,start.x-this.crop.x-this.crop.width/2,start.y-this.crop.y-this.crop.height/2);
-  const initial={...this.crop},draw=!fixed&&!handle&&(!inside||event.shiftKey);
+  const initial={...this.crop},whole=this.crop.width>=1-1e-9&&this.crop.height>=1-1e-9,draw=!fixed&&!handle&&(!inside||event.shiftKey||whole);
   this.syncCrop();
   this.pointerSession(event,e=>{
    if(this.generation!==generation||this.screenVideo!==source||this.id||this.starting||this.preparing||this.finishing)return;
    const p=point(e),dx=(e.clientX-event.clientX)/b.width,dy=(e.clientY-event.clientY)/b.height;
-   this.crop=handle?resizedCrop(initial,handle,dx,dy,source.videoWidth,source.videoHeight,this.config?.aspect):draw?selectionRect(start,p):movedCrop(initial,dx,dy);
+   this.fullSource=false;this.crop=handle?resizedCrop(initial,handle,dx,dy,source.videoWidth,source.videoHeight,this.config?.aspect):draw?selectionRect(start,p):movedCrop(initial,dx,dy);
    this.syncCrop();this.resizeCanvas();
   });
  }
  cropKey(event){
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)||!this.screenVideo||this.id||this.starting||this.preparing||this.finishing)return;
   event.preventDefault();const step=event.shiftKey?.05:.01,dx=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,dy=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0,handle=event.target?.closest?.('[data-crop-handle]')?.dataset.cropHandle;
-  this.crop=handle?resizedCrop(this.crop,handle,dx,dy,this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect):movedCrop(this.crop,dx,dy);this.syncCrop();this.resizeCanvas();
+  this.fullSource=false;this.crop=handle?resizedCrop(this.crop,handle,dx,dy,this.screenVideo.videoWidth,this.screenVideo.videoHeight,this.config?.aspect):movedCrop(this.crop,dx,dy);this.syncCrop();this.resizeCanvas();
  }
  moveCamera(event){
   if(!this.output||event.button!==0)return;const b=containedRect(this.$('.recorder-stage').getBoundingClientRect(),this.canvas.width,this.canvas.height),r=cameraRect(this.cameraPosition,b.width,b.height),start={...this.cameraPosition},resize=Boolean(event.target.closest('[data-recorder="resize-camera"]'));
