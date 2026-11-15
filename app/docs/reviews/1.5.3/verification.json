@@ -1,0 +1,65 @@
+{
+  "version": "1.5.3",
+  "dateUTC": "2026-11-15",
+  "sourceCommit": "b621e0a61cd1bbabab623c458ebd1846e546d1d0",
+  "fullSuite": {
+    "tests": 1003,
+    "pass": 996,
+    "fail": 0,
+    "skipped": 7
+  },
+  "focusedRecorderSuite": {
+    "tests": 98,
+    "pass": 98,
+    "fail": 0,
+    "skipped": 0
+  },
+  "localTransport": {
+    "tests": 6,
+    "pass": 6,
+    "fail": 0,
+    "skipped": 0
+  },
+  "windows": {
+    "version": "1.5.3",
+    "electronVersion": "45.3.3",
+    "installerBytes": 368308230,
+    "sha256": "cc3bd1872fd39f7a5e0a11a7ea327a23c0ef7d2dda2622d8c8e9533ab380fc63",
+    "electronCodePreserved": true,
+    "compression": "zlib",
+    "nativeInstallationVerified": false,
+    "codeSigned": false,
+    "applicationFilesVerified": 165,
+    "payloadHashesMatch": true,
+    "packagedSourceMatchesReview": true
+  },
+  "mac": {
+    "version": "1.5.3",
+    "installerBytes": 265717347,
+    "sha256": "fd0d68bea46da6c29f88db32251ab6afc8101c6d87e735aa51dbba5b6c6035f8",
+    "applicationFilesVerified": 94,
+    "payloadBytesMatch": true,
+    "architectures": [
+      "x64",
+      "arm64"
+    ],
+    "minimumMacOS": "13.5.0",
+    "externalRuntimesRequired": false,
+    "nativeInstallationVerified": false,
+    "developerIDSigned": false,
+    "notarized": false
+  },
+  "visualBrowserVerified": false,
+  "nativeWindowsMacInstallationVerified": false,
+  "realDevicesVerified": false,
+  "testRuntime": {
+    "node": "24.22.1",
+    "ffmpeg": "7.1.5"
+  },
+  "bundledRuntime": {
+    "electron": "45.3.3",
+    "macNode": "24.22.3",
+    "ffmpeg": "9.0.2",
+    "ffprobe": "9.0.2"
+  }
+}
