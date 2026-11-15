@@ -174,3 +174,8 @@ html[data-compact-nav="true"] .nav-section-title{height:12px;margin:8px 7px;padd
 .recorder-crop-box>[data-crop-handle=sw]{left:-1px;bottom:-1px;cursor:nesw-resize}
 .recorder-crop-box>[data-crop-handle=w]{left:-1px;top:50%;transform:translateY(-50%);cursor:ew-resize}
 .recorder-crop-box>button:focus-visible{outline:3px solid white;outline-offset:2px}
+
+/* Localized PDF tutorial entry stays accessible in expanded and compact menus. */
+.tutorial-link{margin:0 0 8px;padding:10px 8px;min-height:44px;gap:10px;border:1px solid #435169;color:#fff;font-size:14px;font-weight:600;line-height:1.4}.tutorial-link:hover{background:#34475c;border-color:#9cabc0}.tutorial-link:focus-visible{outline-color:#fff}.tutorial-link>.tutorial-icon{display:flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px}.tutorial-link>.tutorial-label{flex:1;min-width:0;width:auto;overflow-wrap:anywhere}.tutorial-icon .ui-icon{color:#f48bb2}
+@media(max-width:950px){.tutorial-link{justify-content:center;padding:10px 0}.tutorial-link>.tutorial-label{display:none}}
+@media(min-width:951px){html[data-compact-nav="true"] .tutorial-link{justify-content:center;padding:10px 0}html[data-compact-nav="true"] .tutorial-link>.tutorial-label{display:none}}
