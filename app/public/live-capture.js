@@ -1,8 +1,7 @@
-import {language} from './i18n.js';
+import {localized as text,tr} from './i18n.js';
 import {ProductionTools} from './live-production.js';
 import {videoAspects,videoDimensions} from './video-geometry.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const text=(en,pt)=>language()==='pt-PT'?pt:en;
 export const LIVE_BUFFER_LIMIT=8*1024*1024;
 
 // One ordered, bounded upload queue: never retain a full recording on disk or in memory.
@@ -46,8 +45,8 @@ export class LiveCapturePanel {
     <label class="check"><input type="checkbox" name="systemAudio"> ${text('Request shared screen/tab audio when supported','Pedir áudio do ecrã/separador quando suportado')}</label>
     <p class="form-hint">${text('Your browser or operating system asks permission. Preview does not broadcast. Shared audio availability depends on the selected source and operating system.','O navegador ou sistema pede autorização. A pré-visualização não transmite. O áudio partilhado depende da origem e do sistema.')}</p>
     <button type="submit" class="secondary" data-capture="preview">${text('Open local preview','Abrir pré-visualização local')}</button></form></section>
-    <section class="panel"><h2>${text('Local preview','Pré-visualização local')}</h2><video class="capture-preview" autoplay muted playsinline></video><p class="capture-status" role="status">${text('Camera and microphone are off.','A câmara e o microfone estão desligados.')}</p><div class="actions"><button class="secondary" data-capture="mute" disabled>${text('Mute microphone','Silenciar microfone')}</button><button class="danger" data-capture="release" disabled>${text('Close preview & release devices','Fechar pré-visualização e libertar dispositivos')}</button></div></section></div>
-    <section class="panel"><h2>${text('2. Choose live destinations','2. Escolher destinos')}</h2><div class="capture-destinations"></div><p class="form-hint">${text('Each destination uses its configured RTMP/RTMPS server and key. Upload bandwidth and encoder load increase with each destination. Confirm reception in the platform dashboard.','Cada destino usa o servidor e a chave configurados. O upload e a carga de codificação aumentam com cada destino. Confirme a receção no painel da plataforma.')}</p><label class="check"><input type="checkbox" data-capture="consent"> ${text('I confirm the selected destinations and authorize this live broadcast.','Confirmo os destinos selecionados e autorizo esta transmissão ao vivo.')}</label><div class="actions"><button class="primary" data-capture="start" disabled>${text('Start live broadcast','Iniciar transmissão ao vivo')}</button><button class="danger" data-capture="stop" disabled>${text('Stop all live destinations','Parar todos os destinos ao vivo')}</button></div><div class="capture-results" aria-live="polite"></div></section>`;
+    <section class="panel"><h2>${text('Local preview','Pré-visualização local')}</h2><video class="capture-preview" autoplay muted playsinline></video><p class="capture-status" role="status">${text('Camera and microphone are off.','A câmara e o microfone estão desligados.')}</p><div class="screen-sharing" data-screen-controls hidden><div class="actions"><button type="button" class="secondary" data-capture="share-screen">${tr('Partilhar ecrã')}</button><button type="button" class="secondary" data-capture="stop-sharing" hidden>${tr('Parar partilha')}</button></div><label class="check"><input type="checkbox" data-share-audio> ${tr('Incluir áudio na próxima partilha')}</label><small data-shared-source role="status"></small></div><div class="actions"><button class="secondary" data-capture="mute" disabled>${text('Mute microphone','Silenciar microfone')}</button><button class="danger" data-capture="release" disabled>${text('Close preview & release devices','Fechar pré-visualização e libertar dispositivos')}</button></div></section></div>
+    <section class="panel"><h2>${text('2. Choose live destinations','2. Escolher destinos')}</h2><div class="capture-destinations"></div><button type="button" class="secondary" data-action="bulk-selected">${tr('Aplicar a vários canais')}</button><p class="form-hint">${text('Each destination uses its configured RTMP/RTMPS server and key. Upload bandwidth and encoder load increase with each destination. Confirm reception in the platform dashboard.','Cada destino usa o servidor e a chave configurados. O upload e a carga de codificação aumentam com cada destino. Confirme a receção no painel da plataforma.')}</p><label class="check"><input type="checkbox" data-capture="consent"> ${text('I confirm the selected destinations and authorize this live broadcast.','Confirmo os destinos selecionados e autorizo esta transmissão ao vivo.')}</label><div class="actions"><button class="primary" data-capture="start" disabled>${text('Start live broadcast','Iniciar transmissão ao vivo')}</button><button class="danger" data-capture="stop" disabled>${text('Stop all live destinations','Parar todos os destinos ao vivo')}</button></div><div class="capture-results" aria-live="polite"></div></section>`;
    this.element.querySelector('form').addEventListener('submit',event=>{event.preventDefault();void this.preview();});
    this.element.addEventListener('click',event=>{
     const button=event.target.closest('button[data-capture]');if(!button||button.disabled)return;
@@ -55,6 +54,8 @@ export class LiveCapturePanel {
     if(button.dataset.capture==='stop')void this.stop();
     if(button.dataset.capture==='release')void this.release();
     if(button.dataset.capture==='mute')this.toggleMute();
+    if(button.dataset.capture==='share-screen')void this.chooseSharedScreen();
+    if(button.dataset.capture==='stop-sharing')this.stopSharing();
    });
    this.element.addEventListener('change',event=>{if(event.target.closest?.('#capture-form')&&['aspect','quality'].includes(event.target.name))this.changeFormat(event.target.name,event.target.value);this.controls();});
    window.addEventListener('beforeunload',event=>{if(this.busy){event.preventDefault();event.returnValue='';}});
@@ -77,6 +78,7 @@ export class LiveCapturePanel {
  controls(){
   const active=Boolean(this.session)||this.preparing||this.stopping||Boolean(this.releasing);
   for(const input of this.element.querySelectorAll('#capture-form input,#capture-form select'))input.disabled=active||Boolean(this.output);
+  this.syncSharingControls();
   this.syncFormatControls();
   const source=this.element.querySelector('[name="source"]')?.value,microphoneOnly=source==='microphone';
   for(const [name,disabled]of [['camera',!['camera','screen-camera'].includes(source)],['systemAudio',!['screen','screen-camera'].includes(source)],['useMic',microphoneOnly]]){
@@ -87,8 +89,107 @@ export class LiveCapturePanel {
   this.element.querySelector('[data-capture="mute"]').disabled=!this.mic;
   this.element.querySelector('[data-capture="stop"]').disabled=!this.session||this.stopping;
   const hasDestinations=Boolean(this.element.querySelector('.capture-destinations input:checked:not(:disabled)'));
-  this.element.querySelector('[data-capture="start"]').disabled=!this.output||active||Boolean(this.production?.bumpers?.libraryBusy)||!hasDestinations||!this.element.querySelector('[data-capture="consent"]').checked;
+  this.element.querySelector('[data-capture="start"]').disabled=!this.output||active||Boolean(this.screenRequest)||Boolean(this.production?.bumpers?.libraryBusy)||!hasDestinations||!this.element.querySelector('[data-capture="consent"]').checked;
   this.production?.update(this.recordings||[],this.recordingPreferences);
+ }
+ syncSharingControls(){
+  const controls = this.element?.querySelector('[data-screen-controls]');
+  if (!controls) return;
+  controls.hidden = !this.output;
+  const choose = this.element.querySelector('[data-capture="share-screen"]');
+  if (!choose) return;
+  choose.disabled = !this.output || Boolean(this.screenRequest || this.releasing || this.preparing || this.stopping);
+  choose.textContent = tr(this.screen ? 'Mudar ecrã ou janela' : 'Partilhar ecrã');
+  const stop = this.element.querySelector('[data-capture="stop-sharing"]');
+  if (stop) stop.hidden = !this.screen;
+  const label = this.element.querySelector('[data-shared-source]');
+  if (label) label.textContent = this.screen?.getVideoTracks()[0]?.label || '';
+ }
+ connectAudioInput(stream, name){
+  if (!stream.getAudioTracks().length) return;
+  const gain = this.audio.createGain();
+  const source = this.audio.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+  gain.gain.value = this.clipAudio ? 0 : Number(this.production.element.querySelector(`[name="${name}"]`).value);
+  source.connect(gain).connect(this.master);
+  this.audioInputs.push({stream, name, source, gain});
+ }
+ detachScreen(){
+  const screen = this.screen;
+  if (!screen) return;
+  this.screen = null;
+  if (this.screenVideo) {
+   this.screenVideo.pause();
+   this.screenVideo.srcObject = null;
+   this.screenVideo = null;
+  }
+  this.audioInputs = (this.audioInputs || []).filter(input => {
+   if (input.stream !== screen) return true;
+   input.source.disconnect();
+   input.gain.disconnect();
+   return false;
+  });
+  this.streams = this.streams.filter(stream => stream !== screen);
+  for (const track of screen.getTracks()) track.stop();
+ }
+ stopSharing(){
+  this.screenRequest = null;
+  this.detachScreen();
+  this.drawFrame?.();
+  this.controls();
+ }
+ watchDisplay(stream, epoch){
+  for (const track of stream.getVideoTracks()) {
+   track.addEventListener('ended', () => {
+    if (this.captureEpoch !== epoch || this.screen !== stream) return;
+    if (this.output) {
+     this.detachScreen();
+     this.drawFrame?.();
+     this.controls();
+    } else void this.release();
+   }, {once:true});
+  }
+ }
+ async chooseSharedScreen(){
+  if (!this.output || this.screenRequest || this.releasing || this.stopping || this.preparing) return;
+  const request = this.screenRequest = {};
+  const epoch = this.captureEpoch;
+  const current = () => this.screenRequest === request && this.captureEpoch === epoch && !this.releasing && this.output;
+  let stream, video, adopted = false;
+  this.controls();
+  try {
+   const audio = Boolean(this.element.querySelector('[data-share-audio]')?.checked);
+   stream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30}, audio});
+   if (!current()) return;
+   video = document.createElement('video');
+   video.muted = true;
+   video.playsInline = true;
+   video.srcObject = stream;
+   await video.play();
+   if (!current()) return;
+   if (!stream.getVideoTracks().some(track => track.readyState === 'live')) throw Error(tr('A partilha terminou antes de começar.'));
+   // Prepare the replacement before releasing the window currently on air.
+   this.connectAudioInput(stream, 'screenVolume');
+   this.detachScreen();
+   this.screen = stream;
+   this.screenVideo = video;
+   this.streams.push(stream);
+   adopted = true;
+   this.watchDisplay(stream, epoch);
+   if (this.camera && this.production.values.layout === 'camera') {
+    this.production.values.layout = 'pip';
+    this.production.element.querySelector('[name=layout]').value = 'pip';
+   }
+   this.drawFrame?.();
+  } catch (error) {
+   if (current()) this.toast(tr(error.name === 'NotAllowedError' ? 'Partilha cancelada ou sem permissão.' : 'Não foi possível partilhar este ecrã.'), true);
+  } finally {
+   if (!adopted) {
+    if (video) { video.pause(); video.srcObject = null; }
+    for (const track of stream?.getTracks() || []) track.stop();
+   }
+   if (this.screenRequest === request) this.screenRequest = null;
+   this.controls();
+  }
  }
  syncFormatControls(){
   const fields={};for(const name of ['aspect','quality']){const input=this.element?.querySelector(`#capture-form [name="${name}"]`);if(input){input.disabled=this.formatLocked;fields[name]=input.value;}}
@@ -118,7 +219,7 @@ export class LiveCapturePanel {
    this.destinationsSignature=signature;
    this.element.querySelector('.capture-destinations').innerHTML=state.channels.map(c=>{
     const busy=state.jobs.some(j=>!j.ended&&j.channelId===c.id);
-    return `<label class="destination"><input type="checkbox" value="${esc(c.id)}" ${selected.has(c.id)?'checked':''} ${busy||!c.hasKey?'disabled':''}><span><strong>${esc(c.name)}</strong><small>${esc(c.platform)}${busy?' — '+text('In use','Em utilização'):!c.hasKey?' — '+text('Missing stream key','Sem chave'):''}</small></span></label>`;
+    return `<div class="destination-row"><label class="destination"><input type="checkbox" value="${esc(c.id)}" ${selected.has(c.id)?'checked':''} ${busy||!c.hasKey?'disabled':''}><span><strong>${esc(c.name)}</strong><small>${esc(c.platform)}${busy?' — '+text('In use','Em utilização'):!c.hasKey?' — '+text('Missing stream key','Sem chave'):''}</small></span></label><button type="button" class="secondary small" data-action="broadcast-details" data-id="${esc(c.id)}">${tr('Detalhes da transmissão')}</button></div>`;
    }).join('')||`<p>${text('Add destinations in Channels first.','Adicione primeiro os destinos em Canais.')}</p><a href="#channels">${text('Open Channels','Abrir Canais')}</a>`;
   }
   const jobs=this.session?state.jobs.filter(j=>j.liveSessionId===this.session.id):[];
@@ -131,10 +232,11 @@ export class LiveCapturePanel {
   const form=new FormData(this.element.querySelector('form'));
   const epoch=this.captureEpoch;
   const current=()=>epoch===this.captureEpoch;
-  const retain=stream=>{
+  const retain=(stream,display=false)=>{
    if(!current()){for(const track of stream.getTracks())track.stop();throw Error('Local preview was cancelled.');}
    this.streams.push(stream);
-   for(const track of stream.getTracks())track.addEventListener('ended',()=>{if(current())void this.release();},{once:true});
+   if (display) this.watchDisplay(stream, epoch);
+   else for(const track of stream.getTracks())track.addEventListener('ended',()=>{if(current())void this.release();},{once:true});
    if(stream.getTracks().some(track=>track.readyState==='ended')){void this.release();throw Error('The selected capture source has ended.');}
    return stream;
   };
@@ -147,7 +249,7 @@ export class LiveCapturePanel {
    const device=value=>value?{deviceId:{exact:value}}:true;
    if(['screen','screen-camera'].includes(this.config.source)){
     if(!navigator.mediaDevices.getDisplayMedia)throw Error('Screen sharing is unavailable in this browser.');
-    this.screen=retain(await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:form.has('systemAudio')}));
+    this.screen=retain(await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:form.has('systemAudio')}), true);
    }
    if(this.config.source!=='screen'||form.has('useMic')){
     const microphoneOnly=this.config.source==='microphone';
@@ -180,7 +282,9 @@ export class LiveCapturePanel {
    // microphone/system sound back through the speakers.
    const clockSink=this.audio.createGain();clockSink.gain.value=0;this.master.connect(clockSink).connect(this.audio.destination);
    this.silence=this.audio.createOscillator();const silentGain=this.audio.createGain();silentGain.gain.value=0;this.silence.connect(silentGain).connect(this.master);this.silence.start();
-   for(const stream of this.streams)if(stream.getAudioTracks().length){const gain=this.audio.createGain(),name=stream===this.screen?'screenVolume':'micVolume';gain.gain.value=Number(this.production.element.querySelector(`[name="${name}"]`).value);this.audio.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(gain).connect(this.master);this.audioInputs.push({name,gain});}
+   for (const stream of this.streams) this.connectAudioInput(stream, stream === this.screen ? 'screenVolume' : 'micVolume');
+   const shareAudio = this.element.querySelector('[data-share-audio]');
+   if (shareAudio) shareAudio.checked = form.has('systemAudio');
    const samples=new Uint8Array(this.analyser.fftSize);this.meterTimer=setInterval(()=>{this.analyser.getByteTimeDomainData(samples);const rms=Math.sqrt(samples.reduce((sum,v)=>sum+((v-128)/128)**2,0)/samples.length);this.production.element.querySelector('meter').value=Math.min(1,rms*3);},100);
    const videoTracks=this.canvas.captureStream(30).getVideoTracks();this.canvasTrack=videoTracks[0];this.output=new MediaStream([...videoTracks,...destination.stream.getAudioTracks()]);
    this.element.querySelector('.capture-preview').srcObject=this.output;
@@ -262,6 +366,7 @@ export class LiveCapturePanel {
  }
  releaseDevices(){
   this.captureEpoch++;
+  this.screenRequest = null;
   clearInterval(this.drawTimer);
   this.production?.stopVisuals?.();
   this.drawFrame=null;

@@ -36,7 +36,7 @@ export function copyYtdlp(root,destination,platform) {
   fs.copyFileSync(path.join(bundle.directory,'manifest.json'),path.join(target,'manifest.json'));
 }
 
-const downloadHosts=new Set(['nodejs.org','github.com','raw.githubusercontent.com','release-assets.githubusercontent.com','objects.githubusercontent.com']);
+const downloadHosts=new Set(['nodejs.org','github.com','raw.githubusercontent.com','release-assets.githubusercontent.com','objects.githubusercontent.com','ffmpeg.martin-riedl.de']);
 export async function downloadVendorFile(entry,destination,{fetcher=fetch,signal=AbortSignal.timeout(180000)}={}) {
   fs.mkdirSync(path.dirname(destination),{recursive:true});
   const temp=destination+'.'+crypto.randomUUID()+'.part';let fd;
@@ -54,7 +54,7 @@ export async function downloadVendorFile(entry,destination,{fetcher=fetch,signal
     }
     if(response.status!==200||!response.body){await response.body?.cancel();throw Error('Official yt-dlp download failed: HTTP '+response.status);}
     fd=fs.openSync(temp,'wx');let count=0;
-    for await(const chunk of response.body){count+=chunk.length;if(count>entry.bytes)throw Error('yt-dlp download exceeds pinned size');let offset=0;while(offset<chunk.length)offset+=fs.writeSync(fd,chunk,offset,chunk.length-offset);}
+    for await(const chunk of response.body){count+=chunk.length;if(count>entry.bytes)throw Error('yt-dlp download exceeds pinned size');let offset=0;while(offset<chunk.length){const written=fs.writeSync(fd,chunk,offset,chunk.length-offset);if(written<=0)throw Error('Vendor write made no progress');offset+=written;}}
     fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
     if(count!==entry.bytes||!verifyVendorFile(temp,entry))throw Error('yt-dlp download integrity check failed');
     fs.renameSync(temp,destination);

@@ -11,16 +11,19 @@ export function defaultDataDirectory(root,{platform=process.platform,home=os.hom
   if(platform==='darwin')return path.join(home,'Library','Application Support','Go Streams');
   return platform==='win32'&&installed?path.join(localData,'Go Streams','data'):path.join(root,'data');
 }
-export async function nativePicker({platform=process.platform,execute=runProcess}={}) {
+export async function nativePicker({kind='videos',platform=process.platform,execute=runProcess}={}) {
   if (platform === 'darwin') {
-    const script = `var app=Application.currentApplication(); app.includeStandardAdditions=true; try { var paths=app.chooseFile({withPrompt:"Escolha os vídeos para importar",multipleSelectionsAllowed:true}); JSON.stringify(paths.map(function(p){return p.toString();})); } catch(e) { if(e.errorNumber===-128) JSON.stringify([]); else throw e; }`;
+    const script = kind==='thumbnail'
+      ? 'var a=Application.currentApplication();a.includeStandardAdditions=true;try{JSON.stringify([a.chooseFile({withPrompt:"Escolha a miniatura original",ofType:["public.png","public.jpeg"]}).toString()]);}catch(e){if(e.errorNumber===-128)JSON.stringify([]);else throw e;}'
+      : `var app=Application.currentApplication(); app.includeStandardAdditions=true; try { var paths=app.chooseFile({withPrompt:"Escolha os vídeos para importar",multipleSelectionsAllowed:true}); JSON.stringify(paths.map(function(p){return p.toString();})); } catch(e) { if(e.errorNumber===-128) JSON.stringify([]); else throw e; }`;
     const result=await execute('/usr/bin/osascript',['-l','JavaScript','-e',script],{timeout:5*60000});
     const paths=JSON.parse(result.stdout.trim());
     if(!Array.isArray(paths)||paths.some(p=>typeof p!=='string'||!p.startsWith('/')))throw new AppError('O seletor devolveu caminhos inválidos.');
     return paths;
   }
   if (platform !== 'win32') throw new AppError('Utilize a opção de introduzir caminhos neste sistema.');
-  const script = `[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.OpenFileDialog; $d.Multiselect=$true; $d.Filter='Vídeos|*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.ts'; if($d.ShowDialog() -eq 'OK'){ConvertTo-Json -InputObject @($d.FileNames) -Compress}else{'[]'}`;
+  const selection=kind==='thumbnail'?"$d.Multiselect=$false; $d.Filter='PNG, JPG|*.png;*.jpg;*.jpeg'":"$d.Multiselect=$true; $d.Filter='Vídeos|*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.ts'";
+  const script = `[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.OpenFileDialog; ${selection}; if($d.ShowDialog() -eq 'OK'){ConvertTo-Json -InputObject @($d.FileNames) -Compress}else{'[]'}`;
   const result = await execute(windowsTool('powershell'), ['-NoProfile', '-STA', '-Command', script], { timeout: 5 * 60000 });
   return JSON.parse(result.stdout.trim());
 }

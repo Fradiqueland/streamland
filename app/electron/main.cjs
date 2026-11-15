@@ -43,9 +43,11 @@ async function start(){
  fs.mkdirSync(paths.data,{recursive:true});
  const root=path.resolve(__dirname,'..');
  const {createApplication}=await import(pathToFileURL(path.join(root,'src','server.mjs')).href);
- backend=await createApplication({directory:paths.data,port,picker:async()=>{
+ backend=await createApplication({directory:paths.data,port,picker:async({kind='videos'}={})=>{
   const locale=await interfaceLanguage(),t=(en,pt)=>nativeText(locale,pt,en);
-  const result=await dialog.showOpenDialog(window,{title:t('Import videos','Importar vídeos'),buttonLabel:t('Add','Adicionar'),properties:['openFile','multiSelections'],filters:[{name:t('Videos','Vídeos'),extensions:['mp4','mkv','mov','webm','avi','m4v','ts']}]});
+  const result=await dialog.showOpenDialog(window,kind==='thumbnail'?{
+   title:t('Choose the original thumbnail','Escolher a miniatura original'),properties:['openFile'],filters:[{name:'PNG, JPG',extensions:['png','jpg','jpeg']}]
+  }:{title:t('Import videos','Importar vídeos'),buttonLabel:t('Add','Adicionar'),properties:['openFile','multiSelections'],filters:[{name:t('Videos','Vídeos'),extensions:['mp4','mkv','mov','webm','avi','m4v','ts']}]});
   return result.canceled?[]:result.filePaths;
  },folderPicker:async({directory})=>{
   const locale=await interfaceLanguage(),t=(en,pt)=>nativeText(locale,pt,en);

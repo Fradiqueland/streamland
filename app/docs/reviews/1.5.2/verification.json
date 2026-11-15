@@ -1,0 +1,207 @@
+{
+  "version": "1.5.2",
+  "reviewDateUTC": "2026-11-14",
+  "applicationReview": {
+    "version": "1.5.2",
+    "platform": "linux",
+    "cyclesRequested": 10,
+    "cyclesCompleted": 10,
+    "sourceSHA256": "8a890f42ede725234d63f99092c045a45d8f517dc97aec28f206e3f667eeb9e2",
+    "passed": true,
+    "cycles": [
+      {
+        "cycle": 1,
+        "seconds": 60.7,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 2,
+        "seconds": 59.5,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 3,
+        "seconds": 61,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 4,
+        "seconds": 68,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 5,
+        "seconds": 66.5,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 6,
+        "seconds": 67.5,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 7,
+        "seconds": 66,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 8,
+        "seconds": 67.8,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 9,
+        "seconds": 69,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      },
+      {
+        "cycle": 10,
+        "seconds": 67.3,
+        "exitCode": 0,
+        "tests": 951,
+        "passed": 944,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 7
+      }
+    ],
+    "realDevicesVerified": false,
+    "realProviderAccountsVerified": false
+  },
+  "nativeLocalTransport": {
+    "passed": true,
+    "tests": 6,
+    "failed": 0,
+    "externalPlatformTransmission": false
+  },
+  "offlineEndurance": {
+    "ok": true,
+    "seconds": 30,
+    "streams": 7,
+    "wallSeconds": 30.501,
+    "minimumPlayoutSeconds": 30.506667,
+    "transport": "FFmpeg offline null sink; no network or platform transmission",
+    "samples": [
+      {
+        "at": 1794700142086,
+        "elapsed": 0,
+        "rss": 78290944,
+        "streams": 7
+      },
+      {
+        "at": 1794700152099,
+        "elapsed": 10.154667,
+        "rss": 80785408,
+        "streams": 7
+      },
+      {
+        "at": 1794700162108,
+        "elapsed": 20.096,
+        "rss": 80916480,
+        "streams": 7
+      }
+    ]
+  },
+  "bulkMetadata": {
+    "youTubeChannels": 25,
+    "facebookPages": 20,
+    "providerHTTP": "controlled authenticated test doubles, no real provider writes",
+    "passed": true
+  },
+  "npmAudit": {
+    "vulnerabilities": 0
+  },
+  "dependencies": {
+    "electron": "45.3.3",
+    "nodeLTS": "24.22.3",
+    "ffmpeg": "9.0.2",
+    "ffprobe": "9.0.2",
+    "ytDlp": "2026.10.26",
+    "happyDomTestOnly": "21.0.4",
+    "playwrightCIOnly": "1.65.1"
+  },
+  "windowsInstaller": {
+    "version": "1.5.2",
+    "installerBytes": 266069763,
+    "sha256": "599083cbe992aecc7ead50d3a5dae154788d661bbae831d59d1e292997b75640",
+    "applicationFilesVerified": 165,
+    "payloadHashesMatch": true,
+    "packagedSourceMatchesReview": true,
+    "bundledRuntimes": true,
+    "electronVersion": "45.3.3",
+    "nativeInstallationVerified": false,
+    "codeSigned": false
+  },
+  "macInstaller": {
+    "version": "1.5.2",
+    "installerBytes": 265728760,
+    "sha256": "8dcc7b4105d36ece8e44c8adea40e4a9331490581e4569e112a6199a7692350b",
+    "applicationFilesVerified": 94,
+    "payloadBytesMatch": true,
+    "architectures": [
+      "x64",
+      "arm64"
+    ],
+    "minimumMacOS": "13.5.0",
+    "externalRuntimesRequired": false,
+    "nativeInstallationVerified": false,
+    "developerIDSigned": false,
+    "notarized": false
+  },
+  "notVerified": [
+    "Native Windows installation and seven Windows-only tests",
+    "Native macOS installation and execution of the new packages",
+    "Real provider accounts or public broadcasts",
+    "Real camera, microphone and display chooser",
+    "Visual browser layout: Chromium blocked by host Unix-socket restrictions"
+  ],
+  "sourcePersistence": {
+    "localBranch": "review/streamland-1.5.2-audit",
+    "publicGitHubWrite": "explicitly authorized by the user on 2026-11-15"
+  }
+}

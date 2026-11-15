@@ -1,3 +1,4 @@
+import {validateStoredDetails} from './broadcast-details.mjs';
 import {hasOverlays,overlayArguments,overlayDefaults} from './overlays.mjs';
 import {appendProgramOutput} from './program-output.mjs';
 import {sameLocalFile,refreshManagedPaths} from './media-paths.mjs';
@@ -175,8 +176,8 @@ export class Studio {
     });
   }
   state() {
-    const s = clone(this.store.data);
-    s.channels = s.channels.map(({ secret, ...c }) => ({ ...c, hasKey: Boolean(secret) }));
+    const channels = this.store.data.channels.map(({ secret, broadcastDetails, ...c }) => ({ ...c, hasKey: Boolean(secret) }));
+    const s = clone({...this.store.data, channels});
     if (s.notifications) { const { secret, ...config } = s.notifications; s.notifications = { ...config, hasPassword: Boolean(secret) }; }
     return { ...s, mediaOperations:[...this.pendingOperations].map(([mediaId,op])=>({mediaId,title:op.title,kind:op.kind,phase:op.phase,started:op.started,canCancel:['probing','converting'].includes(op.phase)})), jobs: [...this.jobs.values()].map(j => this.publicJob(j)) };
   }
@@ -209,7 +210,7 @@ export class Studio {
   }
   async importMediaBatch(paths, { convert = false } = {}) {
     if (this.closing) fail('A aplicação está a encerrar.', 409);
-    if (!Array.isArray(paths) || paths.length < 1 || paths.length > 100) fail('Selecione entre 1 e 100 vídeos.');
+    if (!Array.isArray(paths) || paths.length < 1) fail('Selecione pelo menos um vídeo.');
     const result = { imported: [], errors: [], conversionSuggested: [] }; const tools = toolsFor(this.store.data.settings);
     for (const file of paths) {
       if (this.closing) break;
@@ -253,6 +254,7 @@ export class Studio {
     const secretValue = valid.key === null ? this.vault.decrypt(existing.secret) : valid.key;
     if (this.store.data.channels.some(c => c.id !== channelId && c.url === valid.url && c.secret && this.vault.decrypt(c.secret) === secretValue)) fail('Este destino e chave já estão configurados noutro canal.');
     const channel = { id: existing?.id || id(), name: valid.name, url: valid.url, platform: valid.platform, channelUrl: valid.channelUrl, producerUrl: valid.producerUrl, secret: valid.key === null ? existing.secret : this.vault.encrypt(valid.key), autoRestart: input.autoRestart === undefined ? existing?.autoRestart === true : input.autoRestart === true };
+    if (existing?.platform === channel.platform && existing.broadcastDetails) channel.broadcastDetails = existing.broadcastDetails;
     this.store.update(s => { if (existing) s.channels[s.channels.findIndex(c => c.id === channel.id)] = channel; else s.channels.push(channel); });
     return channel.id;
   }
@@ -284,7 +286,8 @@ export class Studio {
     if (playlistId && !this.store.data.playlists.some(p => p.id === playlistId)) fail('Playlist não encontrada.', 404);
     if ([...this.jobs.values()].some(j => j.playlistId === playlistId && occupied(j))) fail('Pare a transmissão antes de editar a playlist.', 409);
     const name = text(input.name, 'Nome', 100);
-    if (!Array.isArray(input.mediaIds) || input.mediaIds.length > 500 || input.mediaIds.some(i => !this.store.data.media.some(m => m.id === i))) fail('Lista de vídeos inválida.');
+    const availableIds = new Set(this.store.data.media.map(media => media.id));
+    if (!Array.isArray(input.mediaIds) || input.mediaIds.some(id => !availableIds.has(id))) fail('Lista de vídeos inválida.');
     if (playlistId && !input.mediaIds.length && this.store.data.schedules.some(s => s.playlistId === playlistId && ['pending','starting'].includes(s.status))) fail('A playlist agendada precisa de pelo menos um vídeo. Altere primeiro o agendamento.', 409);
     const item = { id: playlistId || id(), name, mediaIds: input.mediaIds, loop: input.loop === true, quality: input.quality === '1080p' ? '1080p' : '720p' };
     this.store.update(s => { const index = s.playlists.findIndex(p => p.id === item.id); if (index < 0) s.playlists.push(item); else s.playlists[index] = item; if(!item.mediaIds.length)for(const [cid,plan] of Object.entries(s.channelPlans||{}))if(plan.playlistId===item.id)delete s.channelPlans[cid]; }); return item.id;
@@ -316,7 +319,7 @@ export class Studio {
     if (this.importingProject) fail('Já existe uma importação de projeto em curso.', 409);
     if (input?.version !== 1) fail('Formato de projeto não suportado.');
     for (const key of ['media', 'channels', 'playlists', 'schedules']) {
-      if (!Array.isArray(input[key]) || input[key].length > 1000) fail(`Lista ${key} inválida ou demasiado grande.`);
+      if (!Array.isArray(input[key]) || (key !== 'media' && input[key].length > 1000)) fail(`Lista ${key} inválida ou demasiado grande.`);
       const ids = input[key].map(x => x?.id);
       if (ids.some(x => typeof x !== 'string' || !/^[\w-]{1,100}$/.test(x) || Object.hasOwn(Object.prototype,x)) || new Set(ids).size !== ids.length) fail(`Identificadores inválidos em ${key}.`);
     }
@@ -335,11 +338,11 @@ export class Studio {
       const channels = input.channels.map(c => {
         if (c.secret || c.key) fail('Importe apenas projetos exportados sem chaves de transmissão.');
         const { key, ...valid } = validateChannel({ ...c, key: 'validation-only' });
-        return { ...valid, id: c.id, secret: '', autoRestart:c.autoRestart===true };
+        return { ...valid, id: c.id, secret: '', autoRestart:c.autoRestart===true, ...(c.broadcastDetails ? {broadcastDetails:validateStoredDetails(c.broadcastDetails,valid.platform)} : {}) };
       });
       const mediaIds = new Set(media.map(m => m.id)), channelIds = new Set(channels.map(c => c.id));
       const playlists = input.playlists.map(p => {
-        if (!Array.isArray(p.mediaIds) || p.mediaIds.length > 500 || p.mediaIds.some(mid => !mediaIds.has(mid))) fail('O projeto contém uma playlist com referências inválidas.');
+        if (!Array.isArray(p.mediaIds) || p.mediaIds.some(mid => !mediaIds.has(mid))) fail('O projeto contém uma playlist com referências inválidas.');
         return { id: p.id, name: text(p.name, 'Nome da playlist', 100), mediaIds: p.mediaIds, loop: p.loop === true, quality: p.quality === '1080p' ? '1080p' : '720p' };
       });
       const playlistIds = new Set(playlists.map(p => p.id));
@@ -395,7 +398,8 @@ export class Studio {
     const direct = mediaId && this.store.data.media.find(m => m.id === mediaId);
     const playlist = mediaId ? (direct && {id:null,name:direct.title,mediaIds:[mediaId],loop:false,quality:quality==='1080p'?'1080p':'720p'}) : this.store.data.playlists.find(p => p.id === playlistId);
     if (!playlist?.mediaIds.length) fail('Escolha uma playlist com vídeos.');
-    const media = playlist.mediaIds.map(mid => this.store.data.media.find(m => m.id === mid));
+    const byId = new Map(this.store.data.media.map(m => [m.id, m]));
+    const media = playlist.mediaIds.map(mid => byId.get(mid));
     if (media.some(m => !m)) fail('A playlist contém vídeos indisponíveis.');
     if (!preview && (!Array.isArray(channelIds) || channelIds.length < 1 || new Set(channelIds).size !== channelIds.length)) fail('Escolha pelo menos um canal, sem repetir destinos.');
     const channels = preview ? [{ id: null, name: 'Teste local', url: '', secret: '' }] : channelIds.map(cid => this.store.data.channels.find(c => c.id === cid));
@@ -425,9 +429,14 @@ export class Studio {
       const current = [];
       const tools = toolsFor(this.store.data.settings);
       const available = [];
+      const probed = new Map();
       for (const m of selected.media) {
         if(this.closing||jobs.every(j=>j.ended))return jobs.map(j=>this.publicJob(j));
-        try { const meta = await this.probeMedia(m); current.push(meta); available.push(m); }
+        try {
+          if (!probed.has(m.id)) probed.set(m.id, await this.probeMedia(m));
+          current.push(probed.get(m.id));
+          available.push(m);
+        }
         catch (error) { if(this.closing||jobs.every(j=>j.ended))return jobs.map(j=>this.publicJob(j));if (endOnVideoFailure !== false || preview) throw error; for (const j of jobs) j.skippedVideos.push({ id: m.id, title: m.title }); }
         if(this.closing||jobs.every(j=>j.ended))return jobs.map(j=>this.publicJob(j));
       }
@@ -652,7 +661,7 @@ export class Studio {
     if(!job||job.preview||!ctx||!['running','starting','paused','retrying'].includes(job.status))fail('Esta sessão não pode ser alterada agora.',409);
     if(ctx.reconfiguration)fail('Já existe uma alteração em curso.',409);
     const queue=input.mediaIds;
-    if(queue!==undefined && (!job.playlistId||!Array.isArray(queue)||!queue.length||queue.length>500))fail('Fila inválida. Escolha entre 1 e 500 vídeos.');
+    if(queue!==undefined && (!job.playlistId||!Array.isArray(queue)||!queue.length))fail('Fila inválida. Escolha pelo menos um vídeo.');
     if(queue!==undefined && ['Facebook','Restream'].includes(job.platform))fail('A atualização de fila durante a emissão não está disponível neste perfil. Termine a emissão para trocar a sequência.',409);
     const needsReconnect=queue!==undefined||(input.autoRestart!==undefined&&input.autoRestart!==job.autoRestart);
     if(needsReconnect&&input.confirmed!==true)fail('Confirme a atualização: será aberta uma nova ligação preservando a posição.');
@@ -665,9 +674,15 @@ export class Studio {
     let resolve;const done=new Promise(r=>{resolve=r;});const op={resolve,done,input,reservedIds:queue?[...queue]:ctx.media.map(m=>m.id),wasPaused:job.status==='paused'};ctx.reconfiguration=op;
     let finishValidation;const validating=new Promise(resolve=>{finishValidation=resolve;});this.pendingPreparations.add(validating);
     try {
-      const candidate=queue?queue.map(mid=>this.store.data.media.find(m=>m.id===mid)):ctx.media;
+      const byId = new Map(this.store.data.media.map(m => [m.id, m]));
+      const candidate = queue ? queue.map(mid => byId.get(mid)) : ctx.media;
       if(candidate.some(m=>!m))fail('A fila contém vídeos indisponíveis.');
-      const fresh=[];for(const m of candidate){fresh.push({...m,...await this.probeMedia(m)});if(job.ended||this.closing||!['running','starting','paused','retrying'].includes(job.status))fail('A sessão mudou durante a validação. Tente novamente.',409);}
+      const fresh=[], probed=new Map();
+      for (const m of candidate) {
+        if (!probed.has(m.id)) probed.set(m.id, await this.probeMedia(m));
+        fresh.push({...m,...probed.get(m.id)});
+        if(job.ended||this.closing||!['running','starting','paused','retrying'].includes(job.status))fail('A sessão mudou durante a validação. Tente novamente.',409);
+      }
       if(!compatibility(fresh))fail('Normalize os vídeos da fila para o mesmo formato antes de aplicar.');
       if(job.ended||this.closing||!['running','starting','paused','retrying'].includes(job.status))fail('A sessão mudou durante a validação. Tente novamente.',409);
       const position=playbackPosition(ctx.media,this.playbackElapsed(job),ctx.playlist.loop);

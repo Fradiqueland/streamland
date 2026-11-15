@@ -1,4 +1,21 @@
-# Streamland 1.3.2
+# Streamland 1.5.2
+
+O instalador Windows inclui o Electron 45.3.3. No Mac, a aplicação inclui o Node.js 24.22.3. Ambas as edições incluem FFmpeg e FFprobe 9.0.2 e yt-dlp 2026.10.26. Os caminhos e as contas dos projetos existentes são reutilizados.
+
+A versão 1.5.2 permite rever e guardar a aplicação em grupo mesmo quando um campo desmarcado contém um valor inválido. Os campos incluídos continuam a ser validados. As atualizações assinadas do Mac reconhecem o instalador universal `.pkg`. A preparação das dependências interrompe escritas sem progresso e usa os mesmos ficheiros e versões verificados na distribuição.
+
+Para os testes de desenvolvimento, execute `npm ci --ignore-scripts` e `npm run test:review`. As dependências de teste não são incluídas na aplicação. O instalador Mac é preparado com `node scripts/prepare-mac-installer.mjs` e `python3 scripts/package-mac-installer.py --tool .tmp/mac-installer-tool/macospkg` depois da compilação universal. Os relatórios distinguem a verificação dos pacotes da execução nativa e das contas reais.
+
+Na pré-visualização de **Câmara e ecrã ao vivo**, use **Partilhar ecrã**, **Mudar ecrã ou janela** e **Parar partilha** durante a emissão. A câmara e o microfone disponíveis continuam ativos. Sem câmara, o estúdio mostra o fundo quando a partilha termina.
+
+Em **Canais**, **Entrar em direto** ou junto dos destinos da câmara, abra **Detalhes da transmissão**. Escolha os campos de cada destino e guarde o rascunho. No YouTube, indique uma emissão existente por URL, ID ou seleção da conta. Na Twitch, confirme o canal autorizado. **Guardar e aplicar na plataforma** envia os campos compatíveis. As opções indicadas para o painel podem ser copiadas e concluídas no produtor.
+
+Em **Canais → Aplicar a vários canais**, preencha uma vez o título, a descrição, as etiquetas e a miniatura. Selecione os destinos, escolha **Rever e aplicar**, confira as emissões e confirme. Associe cada canal do YouTube ou Página do Facebook à respetiva conta na primeira utilização. O resultado indica os campos publicados, os pendentes e os que deve concluir no painel da plataforma. Pode voltar a aplicar apenas os pendentes.
+
+Escolha a miniatura PNG ou JPG na pasta onde se encontra. Os canais guardam a referência ao mesmo original. A aplicação lê a versão atual do ficheiro quando publica. Se o mover, selecione o novo caminho. Os vídeos locais também são usados diretamente da pasta de origem. A conversão opcional cria um novo vídeo quando a pedir.
+
+Pode importar ficheiros e ligações e organizar playlists e filas sem limite fixo de quantidade de vídeos.
+
 
 Estúdio para vídeos, playlists e transmissão RTMP/RTMPS. A verificação automática inclui Windows e macOS 15 em Intel e Apple Silicon; os relatórios de cada compilação identificam os testes efetivamente concluídos. Dispositivos reais, seletores de ecrã e contas externas exigem validação manual. Implementação independente orientada pelos recursos e modelos do Livecaster 4.12 inspecionados com REA. Não inclui binários, licenças, credenciais ou serviços privados do fornecedor.
 
@@ -320,7 +337,7 @@ Fotografia de Antonio Fradique incorporada no pacote, entre o nome do autor e a 
 
 ### 0.13.2 — Importação de várias ligações
 
-Na Biblioteca, abra **Importar vídeos → Adicionar por ligação**. Cole até 100 ligações de vídeos, uma por linha. As entradas repetidas são ignoradas e os vídeos são analisados sequencialmente. Se alguma ligação falhar, as restantes são mantidas e o formulário conserva apenas as que precisam de correção. O título opcional aplica-se apenas à importação de uma única ligação. As limitações das fontes online indicadas acima mantêm-se.
+Na Biblioteca, abra **Importar vídeos → Adicionar por ligação**. Cole as ligações dos vídeos, uma por linha. As entradas repetidas são ignoradas e os vídeos são analisados sequencialmente. Se alguma ligação falhar, as restantes são mantidas e o formulário conserva apenas as que precisam de correção. O título opcional aplica-se apenas à importação de uma única ligação. As limitações das fontes online indicadas acima mantêm-se.
 
 ### 0.13.3 — yt-dlp portátil
 
@@ -453,7 +470,7 @@ Para reconstruir: node scripts/build.mjs --platform=win32, seguido de node scrip
 
 Mac-Portable/Streamland.app inclui o iniciador universal Intel/Apple Silicon, Node.js, FFmpeg, FFprobe, yt-dlp e o icone escolhido. Usa o browser disponivel no Mac (incluindo o browser predefinido do sistema); nao necessita de instalar runtimes. Requer macOS 13.5 ou posterior. As definicoes permanecem em ~/Library/Application Support/Go Streams, fora do pacote da aplicacao.
 
-Na máquina de desenvolvimento, prepare primeiro o iniciador universal com `node scripts/build-mac-launcher.mjs`; exige Go (1.27.3 em CI). `STREAMLAND_GO` permite indicar o executável Go; a variável anterior `GO_STREAMS_GO` continua aceite. Depois execute `node scripts/prepare-portable.mjs --platform=darwin` e `python scripts/package-mac-portable.py --destination release/Streamland-1.2.1-Mac-Portable/Mac-Portable`. O utilizador final não precisa de Go nem de ferramentas de desenvolvimento.
+Na máquina de desenvolvimento, prepare primeiro o iniciador universal com `node scripts/build-mac-launcher.mjs`; exige Go (1.27.4 em CI). `STREAMLAND_GO` permite indicar o executável Go; a variável anterior `GO_STREAMS_GO` continua aceite. Depois execute `node scripts/prepare-portable.mjs --platform=darwin` e `python scripts/package-mac-portable.py --destination release/Streamland-1.2.1-Mac-Portable/Mac-Portable`. O utilizador final não precisa de Go nem de ferramentas de desenvolvimento.
 
 O ZIP contém a pasta Mac-Portable com os modos Unix e ficheiros verificados, sem projetos pessoais. Extraia no Mac com Finder ou ditto; num construtor Windows, a exportação tem de preservar/restaurar os modos do manifesto. O pacote completo é uma única aplicação no Finder; os recursos internos fazem parte da aplicação. Os testes nativos em CI abrangem Intel e Apple Silicon em macOS 15; consulte os relatórios da compilação para os resultados concluídos. A assinatura Developer ID e a notarização não estão certificadas.
 

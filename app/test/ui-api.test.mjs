@@ -50,9 +50,9 @@ test('all settings forms persist through real APIs and SMTP test uses only a con
  await h.submit({enabled:false,host:'smtp.example.test',port:'587',username:'test',password:'',from:'from@example.test',to:'to@example.test'},'notification-form');assert.equal(app.notifications.publicSettings().enabled,false);
 });
 test('update settings, check and verified download buttons connect to the signed-package implementation',async t=>{
- const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519'),bytes=Buffer.from('package fixture');const payload=Buffer.from(JSON.stringify({product:'go-streams',platform:process.platform,version:'99.0.0',url:'https://updates.example.test/app.zip',bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')}));
+ const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519'),bytes=Buffer.from('package fixture');const payload=Buffer.from(JSON.stringify({product:'go-streams',platform:'win32',version:'99.0.0',url:'https://updates.example.test/app.zip',bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')}));
  const manifest={payload:payload.toString('base64'),signature:crypto.sign(null,payload,privateKey).toString('base64')};
- const {app,h}=await fixture(t,{updateOptions:{fetcher:async url=>new Response(url.endsWith('json')?JSON.stringify(manifest):bytes)}});h.run("page='settings'");
+ const {app,h}=await fixture(t,{updateOptions:{platform:'win32',fetcher:async url=>new Response(url.endsWith('json')?JSON.stringify(manifest):bytes)}});h.run("page='settings'");
  await h.submit({feed:'https://updates.example.test/latest.json',publicKey:publicKey.export({type:'spki',format:'pem'}),autoCheck:false},'update-form');assert.equal(app.updates.state().configured,true);
  await h.click('check-updates');assert.equal(app.updates.state().state,'available');await h.click('download-update');assert.equal(app.updates.state().state,'downloaded');assert.deepEqual(fs.readFileSync(app.updates.state().package),bytes);
 });

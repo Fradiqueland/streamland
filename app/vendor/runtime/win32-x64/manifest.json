@@ -1,18 +1,19 @@
 {
   "target": "win32-x64",
-  "node": "24.14.1",
-  "ffmpeg": "9.0.2-full_build-www.gyan.dev",
-  "origin": "Installed OpenJS-signed Node and WinGet Gyan.FFmpeg; copied unchanged",
+  "node": "24.22.3",
+  "nodeArchiveSha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
+  "ffmpeg": "9.0.2",
+  "origin": "Node.js official distribution; Gyan FFmpeg full build",
   "files": [
     {
-      "name": "FFMPEG-LICENSE.txt",
-      "bytes": 35147,
-      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      "name": "node.exe",
+      "bytes": 93944648,
+      "sha256": "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6"
     },
     {
-      "name": "FFMPEG-README.txt",
-      "bytes": 45523,
-      "sha256": "e7db34704804ed8844e837714eebbf843ca0a499555541df9e47fa2cc033dcb1"
+      "name": "NODE-LICENSE.txt",
+      "bytes": 160555,
+      "sha256": "ed34dd8e3f0a78dbaf00d0444ce8e285b015b765379c2e17880455f70370f8e9"
     },
     {
       "name": "ffmpeg.exe",
@@ -25,14 +26,14 @@
       "sha256": "02264dfa4f56baaa31e443ece8aa16d397f6b008200e7fd184d22b9009e75fd3"
     },
     {
-      "name": "NODE-LICENSE.txt",
-      "bytes": 159882,
-      "sha256": "523a930fb637c449ad05d17f2feea062edc999b80f14bb5bbb5e0679506f6f9e"
+      "name": "FFMPEG-LICENSE.txt",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
     },
     {
-      "name": "node.exe",
-      "bytes": 91426304,
-      "sha256": "58e74bf02fc5bbacc41dcb8bef089961cd5bddd37830b87784e4fc624d145d1f"
+      "name": "FFMPEG-README.txt",
+      "bytes": 45523,
+      "sha256": "e7db34704804ed8844e837714eebbf843ca0a499555541df9e47fa2cc033dcb1"
     }
   ]
 }

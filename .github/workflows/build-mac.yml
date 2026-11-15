@@ -36,6 +36,8 @@ jobs:
         with:
           go-version: '1.27.3'
           cache: false
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build verified universal Streamland launcher
         run: node scripts/build-mac-launcher.mjs
       - name: Prepare verified Intel and Apple Silicon runtimes
@@ -51,7 +53,7 @@ jobs:
         timeout-minutes: 5
         run: |
           qa="$RUNNER_TEMP/streamland-ui-qa"
-          npm install --prefix "$qa" --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npm install --prefix "$qa" --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.65.1
           DEBUG=pw:api GO_STREAMS_PLAYWRIGHT_PACKAGE="$qa/package.json" npm run test:ui
       - name: Verify recorder composition and saved formats
         timeout-minutes: 5
@@ -76,6 +78,10 @@ jobs:
           node scripts/verify-mac-runtime.mjs "release/Streamland-$version-mac/Streamland.app"
       - name: Package Mac portable
         run: python scripts/package-mac-portable.py
+      - name: Build universal Mac installer
+        run: |
+          node scripts/prepare-mac-installer.mjs
+          python scripts/package-mac-installer.py --tool .tmp/mac-installer-tool/macospkg
       - name: Complete ten regression review cycles
         run: |
           npm run test:review
@@ -85,6 +91,8 @@ jobs:
         with:
           name: Streamland-Mac-Portable-${{ runner.arch }}
           path: |
+            app/release/*Mac-Universal.pkg
+            app/release/*Mac-Universal.verification.json
             app/release/*Mac-Portable.zip
             app/release/*Mac-Portable-verification.json
             app/release/*Mac-runtime-verification.json

@@ -159,15 +159,23 @@ test('batch link import keeps successful videos, retries only failures, deduplic
  assert.equal(app.store.data.media.length,3);assert.deepEqual(app.store.data.media.slice(0,2).map(m=>m.id),originalIds);
 });
 
-test('batch link validation rejects empty and oversized lists before any network import',async()=>{
+test('batch link validation rejects an empty list before any network import',async()=>{
  const h=uiHarness();await h.click('import');await h.click('import-link');
- for(const urls of [' \r\n ',Array.from({length:101},(_,i)=>`https://cdn.test/${i}.mp4`).join('\n')]){
-   await h.submit({urls,title:''});
-   assert.equal(h.requests.filter(r=>r.url==='/api/media/link').length,0);
-   assert.equal(h.element('#modal-form .form-error').hidden,false);
-   assert.match(h.element('#modal-form .form-error').textContent,/1 e 100/);
-   assert.equal(h.element('#dialog').open,true);
- }
+ await h.submit({urls:' \r\n ',title:''});
+ assert.equal(h.requests.filter(r=>r.url==='/api/media/link').length,0);
+ assert.equal(h.element('#modal-form .form-error').hidden,false);
+ assert.match(h.element('#modal-form .form-error').textContent,/pelo menos uma liga/);
+ assert.equal(h.element('#dialog').open,true);
+});
+
+test('batch link import accepts more than 100 unique videos without duplicating sources',async()=>{
+ const h=uiHarness({fetch:async()=>({ok:true,json:async()=>({})})});await h.click('import');await h.click('import-link');
+ const urls=Array.from({length:151},(_,i)=>`https://cdn.test/${i}.mp4`);
+ await h.submit({urls:[...urls,urls[0]].join('\n'),title:''});
+ const requests=h.requests.filter(r=>r.url==='/api/media/link');
+ assert.equal(requests.length,151);
+ assert.equal(new Set(requests.map(r=>JSON.parse(r.body).url)).size,151);
+ assert.equal(h.element('#dialog').open,false);
 });
 
 test('simultaneous readers reuse a renewed YouTube link when an older request is rejected late',async()=>{

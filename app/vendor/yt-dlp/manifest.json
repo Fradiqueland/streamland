@@ -1,24 +1,24 @@
 {
-  "version": "2026.10.21",
-  "upstream": "https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.21",
+  "version": "2026.10.26",
+  "upstream": "https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26",
   "files": [
     {
       "path": "win32/yt-dlp.exe",
       "platforms": [
         "win32"
       ],
-      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp.exe",
-      "bytes": 17880111,
-      "sha256": "33121d192d706e62f684a06f80918e3f3a8ba52ac3a65213b6951c39c7d9f555"
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe",
+      "bytes": 23575744,
+      "sha256": "f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d"
     },
     {
       "path": "darwin/yt-dlp",
       "platforms": [
         "darwin"
       ],
-      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp_macos",
-      "bytes": 37180736,
-      "sha256": "7a6fe71d7d680f1fb0ac18d4949873d77db2859e90017c0f44bd94b23be4ee40"
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp_macos",
+      "bytes": 37466304,
+      "sha256": "0f922c15ccc0b83eefa1c8bc9104e434318c4bf16e408e1ee93b7745a6efe0aa"
     },
     {
       "path": "source/yt-dlp.tar.gz",
@@ -26,9 +26,9 @@
         "win32",
         "darwin"
       ],
-      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp.tar.gz",
-      "bytes": 6028705,
-      "sha256": "5f1e419f76e49c996061511ef9eacce50d4aa4959c34480539562e9e1295708d"
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.tar.gz",
+      "bytes": 6019106,
+      "sha256": "21f942d258d25cc4e60b4982a25c423460f0bebb835f38e6dfd1fcb140087f95"
     },
     {
       "path": "LICENSE",
@@ -36,7 +36,7 @@
         "win32",
         "darwin"
       ],
-      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.21/LICENSE",
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.26/LICENSE",
       "bytes": 1211,
       "gitSha1": "68a49daad8ff7e35068f2b7a97d643aab440eaec"
     },
@@ -46,7 +46,7 @@
         "win32",
         "darwin"
       ],
-      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.21/THIRD_PARTY_LICENSES.txt",
+      "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.10.26/THIRD_PARTY_LICENSES.txt",
       "bytes": 243550,
       "gitSha1": "88f9872c66b456703e91ca32db4041e1ec47258d"
     }

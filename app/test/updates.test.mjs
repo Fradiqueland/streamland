@@ -4,12 +4,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {Store} from '../src/core.mjs';
-import {Updates,verifyRelease,newer} from '../src/updates.mjs';
+import {Updates,verifyRelease as verifyReleaseForPlatform,newer} from '../src/updates.mjs';
+const verifyRelease=(envelope,key,current,platform='win32')=>verifyReleaseForPlatform(envelope,key,current,platform);
 const parent=path.resolve('.tmp');fs.mkdirSync(parent,{recursive:true});const root=fs.mkdtempSync(path.join(parent,'updates-'));const closers=[];
 after(async()=>{for(const u of closers)await u.shutdown();if(!root.startsWith(parent+path.sep)||!path.basename(root).startsWith('updates-'))throw Error('Unsafe cleanup');fs.rmSync(root,{recursive:true,force:true});});
 const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519');const key=publicKey.export({type:'spki',format:'pem'});const archive=Buffer.from('controlled package fixture');
-function manifest(overrides={}){const release={product:'go-streams',platform:process.platform,version:'99.0.0',url:'https://updates.example.test/app.zip',sha256:crypto.createHash('sha256').update(archive).digest('hex'),bytes:archive.length,...overrides};const payload=Buffer.from(JSON.stringify(release));return{payload:payload.toString('base64'),signature:crypto.sign(null,payload,privateKey).toString('base64')};}
-function make(fetcher){const store=new Store(fs.mkdtempSync(path.join(root,'data-')));const u=new Updates(store,{fetcher});closers.push(u);u.save({feed:'https://updates.example.test/latest.json',publicKey:key});return u;}
+function manifest(overrides={}){const release={product:'go-streams',platform:'win32',version:'99.0.0',url:'https://updates.example.test/app.zip',sha256:crypto.createHash('sha256').update(archive).digest('hex'),bytes:archive.length,...overrides};const payload=Buffer.from(JSON.stringify(release));return{payload:payload.toString('base64'),signature:crypto.sign(null,payload,privateKey).toString('base64')};}
+function make(fetcher){const store=new Store(fs.mkdtempSync(path.join(root,'data-')));const u=new Updates(store,{platform:'win32',fetcher});closers.push(u);u.save({feed:'https://updates.example.test/latest.json',publicKey:key});return u;}
+
+for(const explicit of [false,true])test('signed Mac PKG updates keep their extension and preserve existing projects ('+(explicit?'explicit':'inferred')+' format)',async()=>{
+ const payload={platform:'darwin',url:'https://updates.example.test/Streamland-99.0.0-Mac-Universal.pkg',...(explicit?{format:'pkg'}:{})};
+ const envelope=manifest(payload);
+ const verified=verifyRelease(envelope,key,'1.5.1','darwin');assert.equal(verified.format,'pkg');
+ assert.throws(()=>verifyRelease(manifest({...payload,platform:'win32'}),key,'1.5.1','win32'),/Formato/);
+ const store=new Store(fs.mkdtempSync(path.join(root,'mac-pkg-')));store.update(s=>{s.settings.operations={maxConcurrent:3};});const project=fs.readFileSync(store.file);
+ const u=new Updates(store,{platform:'darwin',fetcher:async url=>new Response(url.endsWith('json')?JSON.stringify(envelope):archive)});closers.push(u);
+ u.save({feed:'https://updates.example.test/latest.json',publicKey:key});const before=fs.readFileSync(store.file);
+ await u.check();await u.download();assert.ok(u.state().package.endsWith('.pkg'));
+ assert.deepEqual(fs.readFileSync(u.state().package),archive);assert.deepEqual(fs.readFileSync(store.file),before);assert.ok(project.length>0);
+});
 
 test('signed Electron NSIS updates retain their executable extension without starting setup',{skip:process.platform!=='win32'},async()=>{
  const envelope=manifest({url:'https://updates.example.test/Streamland-99.0.0-Electron-Setup.exe',format:'nsis'});

@@ -17,7 +17,10 @@ function fingerprint(){
  const hash=crypto.createHash('sha256');
  function visit(relative){for(const entry of fs.readdirSync(path.join(root,relative),{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))){const name=path.join(relative,entry.name);if(entry.isDirectory())visit(name);else if(/\.(?:[cm]?js|json|py|go|cs|html|css|md|nsi|txt)$/i.test(entry.name))hash.update(name.replaceAll('\\','/')+'\0').update(fs.readFileSync(path.join(root,name)));}}
  for(const directory of ['src','public','electron','scripts','test'])visit(directory);
- hash.update(fs.readFileSync(path.join(root,'package.json')));return hash.digest('hex');
+ for(const file of ['package.json','package-lock.json','README.md','vendor/runtime/downloads.json','vendor/runtime/win32-x64/manifest.json','vendor/runtime/darwin-x64/manifest.json','vendor/runtime/darwin-arm64/manifest.json','vendor/yt-dlp/manifest.json']){
+  const target=path.join(root,file);if(fs.existsSync(target))hash.update(file+'\0').update(fs.readFileSync(target));
+ }
+ return hash.digest('hex');
 }
 const sourceHash=fingerprint();
 const report={version,platform:process.platform,cyclesRequested:requested,cyclesCompleted:0,sourceSHA256:sourceHash,passed:false,cycles:[],realDevicesVerified:false,realProviderAccountsVerified:false};

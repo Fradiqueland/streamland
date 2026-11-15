@@ -23,7 +23,7 @@ export function copyRuntime(root,destination,platform){
 export async function prepareRuntime(root,platform){
  const config=JSON.parse(fs.readFileSync(path.join(root,'vendor','runtime','downloads.json'),'utf8'));
  for(const target of runtimeTargets(platform)){
-  try{requireRuntime(root,target);if(target.startsWith('darwin'))for(const name of ['node','ffmpeg','ffprobe'])fs.chmodSync(path.join(root,'vendor','runtime',target,name),0o755);continue;}catch{}
+  try{const cached=requireRuntime(root,target);if(cached.manifest.node!==config.node||cached.manifest.ffmpeg!==config.ffmpegRelease)throw Error('Stale runtime version');if(target.startsWith('darwin'))for(const name of ['node','ffmpeg','ffprobe'])fs.chmodSync(path.join(root,'vendor','runtime',target,name),0o755);continue;}catch{}
   const directory=path.join(root,'vendor','runtime',target);fs.mkdirSync(directory,{recursive:true});
   const win=target.startsWith('win32'),distTarget=win?'win-x64':target,archiveName=`node-v${config.node}-${distTarget}.${win?'zip':'tar.gz'}`,base=`https://nodejs.org/dist/v${config.node}/`;
   console.log('Preparing portable runtime: '+target);
@@ -38,7 +38,16 @@ export async function prepareRuntime(root,platform){
   if(extract.error||extract.status!==0)throw Error('Cannot extract Node runtime');
   const assets=config.files.filter(f=>f.target===target);
   for(const file of assets){const output=path.join(directory,file.name);if(!verifyVendorFile(output,file)){console.log('Downloading '+target+'/'+file.name);await downloadVendorFile(file,output);}}
-  const names=['node'+(win?'.exe':''),'NODE-LICENSE.txt',...assets.map(f=>f.name)];
+  const expected=config.expected?.[target]||[];
+  for(const bundle of (config.bundles||[]).filter(b=>b.target===target)){
+   if(Object.values(bundle.members).every(name=>verifyVendorFile(path.join(directory,name),expected.find(f=>f.name===name)||{})))continue;
+   const archive=path.join(root,'vendor','runtime',bundle.file);
+   if(!verifyVendorFile(archive,bundle))await downloadVendorFile(bundle,archive);
+   const extracted=spawnSync(process.platform==='win32'?'python':'python3',[path.join(root,'scripts','extract-runtime.py'),archive,directory,JSON.stringify(bundle.members),JSON.stringify(expected)],{windowsHide:true,stdio:'inherit',timeout:60000});
+   if(extracted.error||extracted.status!==0)throw Error('Cannot extract pinned FFmpeg runtime');
+  }
+  for(const file of expected)if(!verifyVendorFile(path.join(directory,file.name),file))throw Error('Pinned FFmpeg runtime mismatch: '+file.name);
+  const names=[...new Set(['node'+(win?'.exe':''),'NODE-LICENSE.txt',...assets.map(f=>f.name),...expected.map(f=>f.name)])];
   const files=names.map(name=>{const data=fs.readFileSync(path.join(directory,name));return {name,bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex')};});
   fs.writeFileSync(path.join(directory,'manifest.json'),JSON.stringify({target,node:config.node,nodeArchiveSha256:sha,ffmpeg:config.ffmpegRelease,files},null,2)+'\n');requireRuntime(root,target);
   if(!win)for(const name of ['node','ffmpeg','ffprobe'])fs.chmodSync(path.join(directory,name),0o755);

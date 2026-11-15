@@ -69,10 +69,10 @@ test('Streamland notification messages retain existing SMTP credentials',async t
 for(const product of ['go-streams','streamland'])test('Streamland accepts the signed '+product+' feed and names its downloaded package consistently',async t=>{
  const root=directory(t),archive=Buffer.from('verified package fixture'),keys=crypto.generateKeyPairSync('ed25519');
  const key=keys.publicKey.export({type:'spki',format:'pem'});
- const payload=Buffer.from(JSON.stringify({product,platform:process.platform,version:'99.0.0',url:'https://updates.example.test/app.zip',bytes:archive.length,sha256:crypto.createHash('sha256').update(archive).digest('hex')}));
+ const payload=Buffer.from(JSON.stringify({product,platform:'win32',version:'99.0.0',url:'https://updates.example.test/app.zip',bytes:archive.length,sha256:crypto.createHash('sha256').update(archive).digest('hex')}));
  const envelope={payload:payload.toString('base64'),signature:crypto.sign(null,payload,keys.privateKey).toString('base64')};
- assert.equal(verifyRelease(envelope,key,'1.2.0').available,true);
- const store={directory:root,data:{},update(fn){fn(this.data);}},updates=new Updates(store,{version:'1.2.0',fetcher:async url=>new Response(url.endsWith('.json')?JSON.stringify(envelope):archive)});t.after(()=>updates.shutdown());
+ assert.equal(verifyRelease(envelope,key,'1.2.0','win32').available,true);
+ const store={directory:root,data:{},update(fn){fn(this.data);}},updates=new Updates(store,{platform:'win32',version:'1.2.0',fetcher:async url=>new Response(url.endsWith('.json')?JSON.stringify(envelope):archive)});t.after(()=>updates.shutdown());
  updates.save({feed:'https://updates.example.test/feed.json',publicKey:key});await updates.check();await updates.download();
  assert.equal(path.basename(updates.state().package),'Streamland-99.0.0.zip');assert.deepEqual(fs.readFileSync(updates.state().package),archive);
 });

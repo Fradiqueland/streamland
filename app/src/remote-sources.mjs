@@ -123,13 +123,17 @@ export async function openRemote(value,{range,signal,headers,lookup=dns.lookup,r
 }
 export class RemoteSources {
   constructor({base,settings,execute,open=openRemote}) {
-    this.base=base;this.settings=settings;this.execute=execute;this.open=open;this.entries=new Map();this.requests=new Set();this.closed=false;this.probes=0;
+    this.base=base;this.settings=settings;this.execute=execute;this.open=open;this.entries=new Map();this.entriesByToken=new Map();this.requests=new Set();this.closed=false;this.probes=0;
   }
   entry(media) {
     if(this.closed)throw new AppError('Remote sources are shutting down.',503);
     const source=sourceUrl(media.path);
     let entry=this.entries.get(source.path);
-    if(!entry){if(this.entries.size>=2000)throw new AppError('Remote source limit reached. Restart the application to clear unused links.');entry={...source,token:crypto.randomBytes(32).toString('hex'),resolved:null,at:0};this.entries.set(source.path,entry);}
+    if (!entry) {
+      entry={...source,token:crypto.randomBytes(32).toString('hex'),resolved:null,at:0};
+      this.entries.set(source.path,entry);
+      this.entriesByToken.set(entry.token,entry);
+    }
     return entry;
   }
   input(media) {const e=this.entry(media);return `${this.base}/source/${e.token}`;}
@@ -187,7 +191,7 @@ export class RemoteSources {
   }
   async handle(req,res) {
     const token=/^\/source\/([a-f0-9]{64})$/.exec(req.url)?.[1];
-    const entry=token&&[...this.entries.values()].find(e=>e.token===token);
+    const entry=token&&this.entriesByToken.get(token);
     if(!entry)throw new AppError('Source not found.',404);
     return this.serve(req,res,entry);
   }
@@ -208,5 +212,5 @@ export class RemoteSources {
       return {source:entry.source,path:entry.path,title:resolved.title||name.slice(0,200),duration,width:v.width,height:v.height,fps:den?num/den:0,codec:v.codec_name,pixelFormat:v.pix_fmt,timeBase:v.time_base,audio:a?{codec:a.codec_name,rate:a.sample_rate,channels:a.channels,layout:a.channel_layout}:null,size:0,thumbnail:false};
     }catch{throw new AppError('Could not read the remote MP4 video. Check the link, Internet connection and format.');}
   }
-  async shutdown() {this.closed=true;this.controller.abort();const reads=[...this.requests];for(const c of reads)c.abort();await Promise.allSettled([...this.entries.values()].map(e=>e.pending).filter(Boolean).concat(reads.map(c=>c.done)));this.entries.clear();}
+  async shutdown() {this.closed=true;this.controller.abort();const reads=[...this.requests];for(const c of reads)c.abort();await Promise.allSettled([...this.entries.values()].map(e=>e.pending).filter(Boolean).concat(reads.map(c=>c.done)));this.entries.clear();this.entriesByToken.clear();}
 }

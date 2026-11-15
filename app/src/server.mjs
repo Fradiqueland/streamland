@@ -1,3 +1,6 @@
+import {BulkPublication} from './bulk-publication.mjs';
+import {thumbnailPreview} from './broadcast-images.mjs';
+import {BroadcastDetails} from './broadcast-details.mjs';
 import {prepareOverlays,assetFile} from './overlays.mjs';
 import {exportBackup,decryptBackup,prepareBackupRestore} from './backups.mjs';
 import {RemoteSources} from './remote-sources.mjs';
@@ -50,7 +53,7 @@ function serveFile(req, res, file, contentType) {
   const stream = fs.createReadStream(file, { start, end }); stream.on('error', () => res.destroy()); res.on('close', () => stream.destroy()); stream.pipe(res);
 }
 export async function createApplication({ directory = process.env.GO_STREAMS_DATA || defaultDataDirectory(root), port = 4317, portableVault, picker = nativePicker, folderPicker = nativeDirectoryPicker, clock = true, listen = true, downloadOptions, notificationOptions, updateOptions, remoteOptions, liveOptions, chatOptions } = {}) {
-  let store, vault, studio, downloads, notifications, updates, remoteSources, chat, recordings, feeds;
+  let store, vault, studio, downloads, notifications, updates, remoteSources, chat, recordings, feeds, details, bulk;
   const token = crypto.randomBytes(32).toString('hex'); let base = '', shuttingDown = false, restoring = false, healthCache;
   const handler = async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Referrer-Policy', 'no-referrer');
@@ -79,7 +82,13 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if (liveChunk && req.method === 'POST') return json(res, await studio.liveCapture.ingest(liveChunk[1], url.searchParams.get('sequence'), req));
       const recordingChunk = /^\/api\/recordings\/([\w-]+)\/chunks$/.exec(pathname);
       if(recordingChunk&&req.method==='POST')return json(res,await recordings.ingest(recordingChunk[1],url.searchParams.get('sequence'),req));
-      const body = !['GET', 'HEAD'].includes(req.method) ? await readJson(req,pathname==='/api/backups/restore'?24*1024*1024:pathname==='/api/settings'?6*1024*1024:1024*1024) : {};
+      const broadcastRoute=/^\/api\/channels\/([\w-]+)\/details(?:\/(apply|choices))?$/.exec(pathname);
+      const bulkBase='/api/broadcast-batches';
+      const batchRoute=/^\/api\/broadcast-batches\/([a-f0-9-]{36})(?:\/(apply|recheck))?$/.exec(pathname);
+      const accountRoute=/^\/api\/channels\/([\w-]+)\/publication-account(?:\/(authorize|facebook|forget))?$/.exec(pathname);
+      const projectRequest=pathname==='/api/import' || pathname==='/api/playlists' || /^\/api\/(?:playlists\/[\w-]+|jobs\/[\w-]+\/configuration)$/.test(pathname);
+      const limit=pathname==='/api/backups/restore'||projectRequest?24*1024*1024:pathname==='/api/settings'||broadcastRoute||pathname===bulkBase?6*1024*1024:1024*1024;
+      const body = !['GET', 'HEAD'].includes(req.method) ? await readJson(req,limit) : {};
       if (shuttingDown) throw new AppError('A aplicação está a encerrar.', 503);
       if(restoring&&!['GET','HEAD'].includes(req.method)&&pathname!=='/api/shutdown')throw new AppError('Aguarde o restauro da cópia de segurança.',409);
       if (pathname === '/api/ready' && req.method === 'GET') { res.setHeader('X-Go-Streams-Ready', '1'); return json(res, { ready: true }); }
@@ -102,9 +111,36 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       const recordingFile=/^\/api\/recordings\/([\w-]+)\/(finish|file)$/.exec(pathname);
       if(recordingFile&&recordingFile[2]==='finish'&&req.method==='POST')return json(res,await recordings.finish(recordingFile[1],{discardEmpty:body.discardEmpty===true}));
       if(recordingFile&&recordingFile[2]==='file'&&['GET','HEAD'].includes(req.method)){const file=recordings.media(recordingFile[1]),ext=path.extname(file),audio=recordings.items.find(item=>item.id===recordingFile[1])?.kind==='audio';res.setHeader('Content-Disposition',`attachment; filename="Streamland-${recordingFile[1]}${ext}"`);return serveFile(req,res,file,ext==='.m4a'?'audio/mp4':ext==='.mp4'?'video/mp4':audio?'audio/webm':'video/webm');}
+      if(pathname===bulkBase && req.method==='GET')return json(res,{channels:bulk.destinations()});
+      if(pathname===bulkBase && req.method==='POST')return json(res,bulk.prepare(body),202);
+      if(batchRoute){
+        const [,id,action]=batchRoute;
+        if(!action && req.method==='GET')return json(res,bulk.view(bulk.get(id)));
+        if(action==='recheck' && req.method==='POST')return json(res,bulk.recheck(id),202);
+        if(action==='apply' && req.method==='POST')return json(res,bulk.start(id,body),202);
+      }
+      if(accountRoute){
+        const [,id,action]=accountRoute, c=details.channel(id), manager=chat.auth.publication;
+        if(!['YouTube','Facebook'].includes(c.platform))throw new AppError('Campo indisponível nesta plataforma.');
+        if(!action && req.method==='GET')return json(res,{linked:manager.identity(c),accounts:manager.available(c.platform),pending:manager.isPending(c.id),configured:c.platform==='Facebook'||Boolean(chat.auth.data.settings.YouTube?.clientId)});
+        if(details.applying.has(id))throw new AppError('Aguarde a aplicação das definições.',409);
+        if(!action && req.method==='PUT')return json(res,{linked:manager.bind(c,body.accountId)});
+        if(action==='authorize' && req.method==='POST' && c.platform==='YouTube')return json(res,manager.begin(c));
+        if(action==='facebook' && req.method==='POST' && c.platform==='Facebook')return json(res,{linked:await manager.connectPage(c,body.pageToken)});
+        if(action==='forget' && req.method==='POST' && body.confirmed===true && manager.identity(c)?.id===body.accountId){
+         manager.forget(c.platform,body.accountId);return json(res,{ok:true});
+        }
+      }
+      if (broadcastRoute) {
+        const [,id,action]=broadcastRoute;
+        if (!action && req.method==='GET') return json(res,{...details.get(id),publicationAccount:chat.auth.publication.identity(details.channel(id))});
+        if (!action && req.method==='PUT') return json(res,details.save(id,body));
+        if (action==='apply' && req.method==='POST') return json(res,await details.apply(id,body));
+        if (action==='choices' && req.method==='GET') return json(res,await details.choices(id,Object.fromEntries(url.searchParams)));
+      }
       if(pathname==='/api/chat'&&req.method==='GET')return json(res,chat.state());
       if(pathname==='/api/chat/settings'&&req.method==='PUT')return json(res,chat.auth.configure(body.provider,body));
-      if(pathname==='/api/chat/authorize'&&req.method==='POST')return json(res,await chat.auth.begin(body.provider));
+      if(pathname==='/api/chat/authorize'&&req.method==='POST')return json(res,await chat.auth.begin(body.provider,{broadcast:body.broadcast===true}));
       if(pathname==='/api/chat/account/disconnect'&&req.method==='POST'){chat.disconnectAccount(body.provider);return json(res,{ok:true});}
       if(pathname==='/api/chat/connect'&&req.method==='POST')return json(res,await chat.connect(body));
       if(pathname==='/api/chat/disconnect'&&req.method==='POST'){chat.disconnect(body.connectionId);return json(res,{ok:true});}
@@ -129,6 +165,14 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if(removeDownload && req.method==='DELETE'){downloads.remove(removeDownload[1]);return json(res,{ok:true});}
       if (pathname === '/api/notifications' && req.method==='PUT') return json(res,notifications.save(body));
       if (pathname === '/api/notifications/test' && req.method==='POST') {const result=await notifications.test(body.confirmed);return json(res,result,result.ok?200:400);}
+      if(pathname==='/api/publication-thumbnail/pick'&&req.method==='POST'){
+       const [file]=await picker({kind:'thumbnail'});
+       return json(res,file?{path:file,preview:await thumbnailPreview(file)}:{path:null});
+      }
+      if(pathname==='/api/publication-thumbnail/preview'&&req.method==='POST'){
+       if(typeof body.path!=='string'||body.path.startsWith('data:'))throw new AppError('Indique o caminho completo da miniatura original.');
+       return json(res,{preview:await thumbnailPreview(body.path)});
+      }
       if (pathname === '/api/media/pick' && req.method === 'POST') return json(res, { paths: await picker() });
       if (pathname === '/api/channels' && req.method === 'POST') return json(res, { id: studio.saveChannel(body) }, 201);
       const plan=/^\/api\/channels\/([\w-]+)\/(plan|start)$/.exec(pathname);
@@ -196,7 +240,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if(pathname==='/api/backups/export'&&req.method==='POST')return json(res,await exportBackup(store,vault,body));
       if(pathname==='/api/backups/restore'&&req.method==='POST'){
         if(body.confirmed!==true)throw new AppError('Confirme o restauro e a substituição dos dados.');
-        const idle=(own)=>!studio.closing&&!studio.importingProject&&![...studio.pendingImports].some(item=>item!==own)&&!studio.pendingPreparations.size&&!studio.pendingOperations.size&&!studio.tickTask&&![...studio.jobs.values()].some(j=>!j.ended)&&!downloads.active.size&&!downloads.manualImports.size&&!feeds.active.size&&!recordings.active.size&&!recordings.finalizing.size&&!notifications.processing&&!notifications.testing&&!updates.operation;
+        const idle=(own)=>!details.applying.size&&!studio.closing&&!studio.importingProject&&![...studio.pendingImports].some(item=>item!==own)&&!studio.pendingPreparations.size&&!studio.pendingOperations.size&&!studio.tickTask&&![...studio.jobs.values()].some(j=>!j.ended)&&!downloads.active.size&&!downloads.manualImports.size&&!feeds.active.size&&!recordings.active.size&&!recordings.finalizing.size&&!notifications.processing&&!notifications.testing&&!updates.operation;
         if(!idle())throw new AppError('Pare as transmissões e aguarde as operações em curso antes de restaurar.',409);
         const payload=await decryptBackup(body.backup,body.password);
         if(!idle())throw new AppError('Uma operação começou durante a leitura. Tente novamente.',409);
@@ -221,7 +265,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       const overlayAsset=/^\/api\/overlays\/([a-f0-9]{64}\.(?:png|jpg|gif|webp))$/.exec(pathname);
       if(overlayAsset&&['GET','HEAD'].includes(req.method))return serveFile(req,res,assetFile(directory,overlayAsset[1]));
       if (pathname === '/api/export' && req.method === 'GET') {
-        const state = studio.state(); const backup = { version: 1, exported: new Date().toISOString(), channelPlans:state.channelPlans||{}, media: state.media, playlists: state.playlists, channels: state.channels.map(({ hasKey, ...c }) => c), schedules: state.schedules.filter(s => (s.mediaId ? state.media.some(m => m.id===s.mediaId) : state.playlists.some(p => p.id === s.playlistId)) && s.channelIds.every(cid => state.channels.some(c => c.id === cid))).map(s => ({ ...s, armed: false })) };
+        const state = studio.state(); const backup = { version: 1, exported: new Date().toISOString(), channelPlans:state.channelPlans||{}, media: state.media, playlists: state.playlists, channels: store.data.channels.map(({ secret, ...c }) => c), schedules: state.schedules.filter(s => (s.mediaId ? state.media.some(m => m.id===s.mediaId) : state.playlists.some(p => p.id === s.playlistId)) && s.channelIds.every(cid => state.channels.some(c => c.id === cid))).map(s => ({ ...s, armed: false })) };
         res.setHeader('Content-Disposition', 'attachment; filename="streamland-project.json"'); return json(res, backup);
       }
       const asset = /^\/api\/(media|thumb|preview)\/([\w-]+)$/.exec(pathname);
@@ -236,7 +280,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       }
       if (pathname === '/api/shutdown' && req.method === 'POST') { json(res, { ok: true }); setImmediate(() => close().catch(()=>{console.error('O encerramento terminou com falhas.');process.exitCode=1;})); return; }
       if(pathname==='/program.png'&&['GET','HEAD'].includes(req.method))return serveFile(req,res,path.join(root,'src','assets','program.png'));
-      if (['GET', 'HEAD'].includes(req.method) && ['/', '/boot.js', '/app.js', '/recorder.js', '/recording-upload.js', '/recorder-geometry.js', '/video-geometry.js', '/live-capture.js', '/live-production.js', '/production-bumpers.js', '/unified-chat.js', '/extras.js', '/studio-ui.js', '/overlays-ui.js', '/timezones.js', '/i18n.js', '/i18n-data.js', '/ui-help.js', '/style.css', '/icon.svg', '/icon.ico', '/icon.webp', '/icon.png', '/antonio-fradique.webp'].includes(pathname)) return serveFile(req, res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
+      if (['GET', 'HEAD'].includes(req.method) && ['/', '/boot.js', '/app.js', '/recorder.js', '/recording-upload.js', '/recorder-geometry.js', '/video-geometry.js', '/broadcast-fields.js', '/broadcast-editor.js', '/bulk-editor.js', '/live-capture.js', '/live-production.js', '/production-bumpers.js', '/unified-chat.js', '/extras.js', '/studio-ui.js', '/overlays-ui.js', '/timezones.js', '/i18n.js', '/i18n-data.js', '/ui-help.js', '/style.css', '/icon.svg', '/icon.ico', '/icon.webp', '/icon.png', '/antonio-fradique.webp'].includes(pathname)) return serveFile(req, res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
       throw new AppError('Não encontrado.', 404);
     } catch (e) { if (!res.headersSent) json(res, { error: e instanceof AppError ? e.message : 'Ocorreu um erro interno. Os dados existentes foram preservados.' }, e.status || 500); else res.destroy(); }
   };
@@ -250,6 +294,8 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
     feeds=new CaptureFeeds(studio,{clock});new LiveCapture(studio, {clock, ...liveOptions});
     chat=new UnifiedChat(studio,{base,clock,...chatOptions});
     studio.chat=chat;
+    details=new BroadcastDetails(studio,chat.auth);
+    bulk=new BulkPublication(details);
     recordings=new LocalRecordings(studio,{clock});studio.recordings=recordings;
     downloads = new Downloads(studio,downloadOptions); notifications = new Notifications(studio,notificationOptions); updates=new Updates(store,updateOptions);updates.startTimer();
     studio.onStatus = (job,status) => notifications.enqueue(job,status);

@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'
+      - name: Install locked test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify native MSI legacy upgrade and rollback
         run: |
           python scripts/verify-windows-installer.py --fixture-only
@@ -68,7 +70,7 @@ jobs:
         run: |
           $env:PATH = "$PWD\vendor\runtime\win32-x64;$PWD\vendor\yt-dlp\win32;$env:PATH"
           $qa = Join-Path $env:RUNNER_TEMP 'streamland-ui-qa'
-          npm install --prefix "$qa" --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npm install --prefix "$qa" --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.65.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:GO_STREAMS_PLAYWRIGHT_PACKAGE = Join-Path $qa 'package.json'
           npm run test:ui

@@ -1,5 +1,4 @@
-import {language} from './i18n.js';
-const text=(en,pt)=>language()==='pt-PT'?pt:en;
+import {localized as text} from './i18n.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ChatPanel {
  constructor({api,toast,onFeature}){Object.assign(this,{api,toast,onFeature});this.replyTo=null;this.selected=null;this.pendingOperations=0;this.snapshot={accounts:{},connections:[],messages:[]};}
