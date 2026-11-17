@@ -2,9 +2,9 @@
 
 Portable studio for prerecorded video playlists and RTMP/RTMPS live streaming, by Antonio Fradique.
 
-Current source version: **1.5.4**. Windows has an Electron desktop edition and setup EXE; Mac has a universal PKG installer and a self-contained application bundle with a browser interface.
+Current source version: **1.5.5**. Windows has an Electron desktop edition and setup EXE; Mac has a universal PKG installer and a self-contained application bundle with a browser interface.
 
-Version 1.5.4 fixes validation of excluded bulk settings, adds signed Mac PKG update support, and stops dependency downloads that make no write progress. Electron is pinned to 45.3.3; Node.js 24.22.3, FFmpeg/FFprobe 9.0.2 and yt-dlp 2026.10.26 remain bundled. Fresh builds use the same pinned runtime inputs. Run `npm ci --ignore-scripts` inside `app` before the development tests.
+Version 1.5.5 preserves keyboard focus during dashboard refreshes, localizes the language selector tooltip and sends unrecognized navigation targets to the dashboard. Electron is pinned to 45.3.4; Node.js 24.22.3, FFmpeg/FFprobe 9.0.2 and yt-dlp 2026.10.26 remain bundled. Fresh builds use the same pinned runtime inputs. Run `npm ci --ignore-scripts` inside `app` before the development tests.
 
 ## Automatic intro, outro and local recording deletion (1.3.0)
 

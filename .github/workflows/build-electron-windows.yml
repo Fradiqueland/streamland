@@ -104,11 +104,14 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           python scripts/build-electron-windows.py --electron-zip "$env:GS_BUILD_TOOLS\electron.zip" --application-root "release/Streamland-$version" --nsis "$env:GS_NSIS" --rcedit "$env:GS_BUILD_TOOLS\rcedit-x64.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify native Electron window and persistent sessions
+      - name: Install the final EXE and verify the native window and persistent sessions
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $report = Get-Content "release/Streamland-$version-Electron-build.json" -Raw | ConvertFrom-Json
-          node scripts/verify-electron.mjs "$($report.application)"
+          $setup = Start-Process -FilePath $report.installer -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+          $installed = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Antonio Fradique\Go Streams\Electron' -Name InstallDir
+          node scripts/verify-electron.mjs "$installed"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Complete ten regression review cycles
         run: |

@@ -20,6 +20,7 @@ names.recorder=uiText('Video & audio recorder','Gravador de vídeo e áudio');
 names.chat=tr('Chat unificado');
 function mountChat(container){chatPanel ||= new ChatPanel({api,toast,onFeature:message=>{if(capturePanel)capturePanel.featuredComment=message;else toast(tr('Abra a pré-visualização ao vivo para mostrar comentários.'));}});chatPanel.mount(container,state.chat,state.channels);}
 let interfaceClosing=false,exitPending=false,navigationMarkup='',poll=null,startupComplete=false,startupDeferred=false;
+let lastRenderedMarkup, lastRenderedHeading;
 let downloadsQuery='';
 const pendingActions=new Set(), settingsDrafts=new Map();
 let refreshRequested=0, refreshApplied=0, dialogGeneration=0, modalSubmissions=0, settingsSaving=false, settingsSavingForm='';
@@ -46,7 +47,7 @@ async function api(url, data, method = 'POST') {
 function toast(message, error = false) {
   const el = $('#toast'); el.textContent = tr(message); el.className = error ? 'error' : ''; el.hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => { el.hidden = true; }, error ? 9000 : 4500);
 }
-async function refresh(render = true) {
+async function refresh(render = true, {preserveUnchanged = false} = {}) {
   if(interfaceClosing)return;
   const request=++refreshRequested, next=await api('/api/state');
   if(interfaceClosing||request<refreshApplied)return;
@@ -54,7 +55,7 @@ async function refresh(render = true) {
   capturePanel?.update(state);
   chatPanel?.update(state.chat,state.channels);
   recorderPanel?.update(state);
-  if(typeof render==='function'?render():render)draw();
+  if(typeof render==='function'?render():render)draw({preserveUnchanged});
   if(typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('go-streams-ready'));
   const banner=$('#connection-warning');if(banner)banner.hidden=true;
 }
@@ -80,7 +81,7 @@ function syncEncodingControls(){
 
 function navigate(next) { location.hash = next; }
 function heading(title, subtitle, actions = '') { return `<div class="page-heading"><div><div class="eyebrow">${tr("ESTÚDIO /")} ${esc(names[page]?.toUpperCase())}</div><h1>${title}</h1><p>${subtitle}</p></div><div class="actions">${actions}</div></div>`; }
-function draw() {
+function draw({preserveUnchanged = false} = {}) {
   if(interfaceClosing)return;
   const focused=document.activeElement;
   const focusedHelp=Boolean(focused?.getAttribute?.('aria-describedby')?.split(/\s+/).includes('control-help'));
@@ -91,7 +92,7 @@ function draw() {
   const matchesFocus=el=>focusKey&&identity(el)===focusKey;
   const focusIndex=focusKey?[...document.querySelectorAll(focusSelector)].filter(matchesFocus).indexOf(focusedSource):-1;
   const retained = [...document.querySelectorAll('#normalize-select,#preview-select')].map(el => [el.id,el.value]);
-  if (!names[page]) page = 'dashboard';
+  if (!Object.hasOwn(names, page)) page = 'dashboard';
   $('#crumb').textContent = names[page];
   const navigation = [[uiText('BROADCAST','TRANSMISSÃO'),['dashboard','capture','recorder','golive','live','chat']],[uiText('CONTENT & DESTINATIONS','CONTEÚDO E DESTINOS'),['media','playlists','channels','schedules']],[uiText('APPLICATION','APLICAÇÃO'),['tools','history','settings','help']]].map(([title,keys])=>`<div class="nav-section-title">${title}</div>`+keys.map(key=>`<a href="#${key}" title="${esc(names[key])}" aria-label="${esc(names[key])}" ${key===page?'aria-current="page"':''} class="nav-item ${key===page?'selected':''}"><span>${icon(key)}</span>${names[key]}${key==='media'&&state.media.length?`<b>${state.media.length}</b>`:''}</a>`).join('')).join('');
   if(navigationMarkup!==navigation||!$('#nav').innerHTML){$('#nav').innerHTML=navigation;navigationMarkup=navigation;}
@@ -104,7 +105,14 @@ function draw() {
   }else if(page==='chat'){
     if(!chatPanel?.element||chatPanel.element.parentNode!==$('#content'))$('#content').innerHTML='';
     mountChat($('#content'));
-  }else $('#content').innerHTML = ({ dashboard, golive:goLiveView, live:liveView, media: mediaView, channels, playlists, schedules, tools, history, settings, help:helpView }[page])();
+  }else {
+    const content = $('#content');
+    const markup = ({dashboard, golive:goLiveView, live:liveView, media:mediaView, channels, playlists, schedules, tools, history, settings, help:helpView}[page])();
+    if (preserveUnchanged && markup === lastRenderedMarkup && content.firstElementChild === lastRenderedHeading) return;
+    content.innerHTML = markup;
+    lastRenderedMarkup = markup;
+    lastRenderedHeading = content.firstElementChild;
+  }
   if(page==='settings')restoreSettings();
   applyBusyActions();
   for (const [id,value] of retained) { const el=document.getElementById(id); if(el&&[...el.options].some(o=>o.value===value))el.value=value; }
@@ -535,7 +543,7 @@ async function initializeStudio(){
 }
 function startPolling(){
   if(!startupComplete||interfaceClosing||poll!==null)return;
-  poll=setInterval(async () => { if (loading) return; loading = true; try { await refresh(()=>!contextualHelp?.isReading() && !$('#dialog').open && !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName) && ['dashboard','golive','live','schedules','history','tools'].includes(page)); } catch {connectionFailed();} finally { loading = false; } $('#clock').textContent = new Date().toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }); }, 2000);
+  poll=setInterval(async () => { if (loading) return; loading = true; try { await refresh(()=>!contextualHelp?.isReading() && !$('#dialog').open && !['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName) && ['dashboard','golive','live','schedules','history','tools'].includes(page), {preserveUnchanged:true}); } catch {connectionFailed();} finally { loading = false; } $('#clock').textContent = new Date().toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }); }, 2000);
 }
 await initializeStudio();
 startupComplete=true;startPolling();

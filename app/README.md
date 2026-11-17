@@ -1,4 +1,6 @@
-# Streamland 1.5.4
+# Streamland 1.5.5
+
+A versão 1.5.5 preserva o foco de teclado nas atualizações automáticas sem alterações visíveis, traduz a dica do seletor de idioma e encaminha secções desconhecidas para a visão geral.
 
 A revisão 1.5.4 repõe o desenho da primeira área com um arrastar normal no formato **Original**; os arrastares seguintes movem a seleção. Se redimensionar a janela partilhada, o recorte mantém a proporção escolhida, o centro e o nível relativo de aproximação, dentro dos limites da origem. A gravação em curso conserva as dimensões do vídeo. **Usar origem completa** mantém a captura integral mesmo após redimensionar a janela. Ao preparar a captura, a área de enquadramento é trazida para a parte visível do painel quando necessário.
 
@@ -6,7 +8,7 @@ A revisão 1.5.4 repõe o desenho da primeira área com um arrastar normal no fo
 No **Gravador de vídeo e áudio**, a área ajusta-se no próprio painel de pré-visualização. Ao preparar a captura e escolher 9:16 ou outra proporção, o enquadramento fica pré-selecionado nesse formato. Arraste a seleção para a mover e use as bordas ou cantos para redimensionar, mantendo a proporção. **Ver resultado da gravação** mostra o vídeo final; **Enquadrar área a gravar** regressa ao editor. **Repor área de gravação** restaura a seleção automática. **Usar origem completa** continua disponível para incluir todo o ecrã com barras. A gravação e a finalização bloqueiam a edição.
 
 
-O instalador Windows inclui o Electron 45.3.3. No Mac, a aplicação inclui o Node.js 24.22.3. Ambas as edições incluem FFmpeg e FFprobe 9.0.2 e yt-dlp 2026.10.26. Os caminhos e as contas dos projetos existentes são reutilizados.
+O instalador Windows inclui o Electron 45.3.4. No Mac, a aplicação inclui o Node.js 24.22.3. Ambas as edições incluem FFmpeg e FFprobe 9.0.2 e yt-dlp 2026.10.26. Os caminhos e as contas dos projetos existentes são reutilizados.
 
 A versão 1.5.2 permite rever e guardar a aplicação em grupo mesmo quando um campo desmarcado contém um valor inválido. Os campos incluídos continuam a ser validados. As atualizações assinadas do Mac reconhecem o instalador universal `.pkg`. A preparação das dependências interrompe escritas sem progresso e usa os mesmos ficheiros e versões verificados na distribuição.
 
