@@ -1,6 +1,6 @@
 # Streamland 1.5.5
 
-A versão 1.5.5 traduz a dica do seletor de idioma e encaminha secções desconhecidas para a visão geral.
+A versão 1.5.5 preserva o foco de teclado nas atualizações automáticas sem alterações visíveis, traduz a dica do seletor de idioma e encaminha secções desconhecidas para a visão geral.
 
 A revisão 1.5.4 repõe o desenho da primeira área com um arrastar normal no formato **Original**; os arrastares seguintes movem a seleção. Se redimensionar a janela partilhada, o recorte mantém a proporção escolhida, o centro e o nível relativo de aproximação, dentro dos limites da origem. A gravação em curso conserva as dimensões do vídeo. **Usar origem completa** mantém a captura integral mesmo após redimensionar a janela. Ao preparar a captura, a área de enquadramento é trazida para a parte visível do painel quando necessário.
 

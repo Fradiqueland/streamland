@@ -88,7 +88,16 @@ try {
   const help=page.locator('#control-help'),prepare=page.locator('.dashboard-start [data-action=go-live]');
   let prepareInfo=await infoFor(prepare);
   await prepare.hover();await page.waitForTimeout(450);assert.equal(await help.isVisible(),false);checks++;
-  await prepare.focus();await page.waitForTimeout(2400);assert.equal(await help.isVisible(),false);assert.equal(await prepare.evaluate(el=>el===document.activeElement),true);checks++;
+  await prepare.focus();
+  const keptFocus = await prepare.evaluate(button => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Dashboard state refresh timed out')), 15000);
+    document.addEventListener('go-streams-ready', () => {
+      clearTimeout(timeout);
+      resolve(button.isConnected && document.activeElement === button);
+    }, {once:true});
+  }));
+  assert.equal(keptFocus,true,'Unchanged dashboard must retain the focused button across a state refresh');
+  assert.equal(await help.isVisible(),false);checks++;
   prepareInfo=await infoFor(prepare);await prepareInfo.hover();await prepareInfo.focus();await page.waitForTimeout(450);assert.equal(await help.isVisible(),false);
   assert.equal(await prepare.getAttribute('title'),null);assert.equal(await prepareInfo.getAttribute('title'),null);checks++;
   await page.keyboard.press('Enter');await help.waitFor({state:'visible'});
