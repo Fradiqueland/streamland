@@ -91,7 +91,7 @@ function draw() {
   const matchesFocus=el=>focusKey&&identity(el)===focusKey;
   const focusIndex=focusKey?[...document.querySelectorAll(focusSelector)].filter(matchesFocus).indexOf(focusedSource):-1;
   const retained = [...document.querySelectorAll('#normalize-select,#preview-select')].map(el => [el.id,el.value]);
-  if (!names[page]) page = 'dashboard';
+  if (!Object.hasOwn(names, page)) page = 'dashboard';
   $('#crumb').textContent = names[page];
   const navigation = [[uiText('BROADCAST','TRANSMISSÃO'),['dashboard','capture','recorder','golive','live','chat']],[uiText('CONTENT & DESTINATIONS','CONTEÚDO E DESTINOS'),['media','playlists','channels','schedules']],[uiText('APPLICATION','APLICAÇÃO'),['tools','history','settings','help']]].map(([title,keys])=>`<div class="nav-section-title">${title}</div>`+keys.map(key=>`<a href="#${key}" title="${esc(names[key])}" aria-label="${esc(names[key])}" ${key===page?'aria-current="page"':''} class="nav-item ${key===page?'selected':''}"><span>${icon(key)}</span>${names[key]}${key==='media'&&state.media.length?`<b>${state.media.length}</b>`:''}</a>`).join('')).join('');
   if(navigationMarkup!==navigation||!$('#nav').innerHTML){$('#nav').innerHTML=navigation;navigationMarkup=navigation;}
