@@ -82,6 +82,11 @@ jobs:
         run: |
           node scripts/prepare-mac-installer.mjs
           python scripts/package-mac-installer.py --tool .tmp/mac-installer-tool/macospkg
+      - name: Install the final PKG and launch the installed application
+        run: |
+          version=$(node -p "require('./package.json').version")
+          sudo /usr/sbin/installer -pkg "release/Streamland-$version-Mac-Universal.pkg" -target /
+          node scripts/verify-mac-runtime.mjs "/Applications/Streamland.app"
       - name: Complete ten regression review cycles
         run: |
           npm run test:review
