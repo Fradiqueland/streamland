@@ -172,6 +172,18 @@ try {
   await page.setViewportSize({width:1440,height:1000});await page.locator('[data-action="media-list"]').click();await page.locator('.media-table').waitFor();
   await goTo('Canais');
   await page.locator('[data-action="channel-new"]').first().click();
+  const platformChoices=page.locator('#modal-form input[type=radio][name=platform]');
+  assert.equal(await platformChoices.count(),9);
+  for (const choice of await platformChoices.all()) {
+    await choice.locator('..').click();
+    assert.ok(await choice.isChecked());
+    const guide=page.locator('#modal-form [data-channel-login] details');
+    assert.ok(await guide.evaluate(el=>el.open));
+    assert.equal(await guide.locator('ol li').count(),3);
+    if(await choice.inputValue()!=='Personalizado')assert.match(await guide.locator('ol a').getAttribute('href'),/^https:\/\//);
+    checks++;
+  }
+  await platformChoices.first().locator('..').click();
   await page.getByLabel('Nome do canal',{exact:true}).fill('Canal de ensaio');
   await page.getByLabel('Servidor RTMP / RTMPS',{exact:true}).fill('rtmp://127.0.0.1:9/live');
   await page.getByLabel('Chave de transmissão',{exact:true}).fill('LOCAL-UI-TEST-SECRET');

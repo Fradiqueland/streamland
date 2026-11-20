@@ -1,3 +1,4 @@
+import {offerLogin} from './channel-login.js';
 import {tr} from './i18n.js';
 import {escapeHtml as esc} from './studio-ui.js';
 import {sharedProfile,broadcastFields} from './broadcast-fields.js';
@@ -52,7 +53,7 @@ async function accountDialog(channel,api){
    (channel.platform==='YouTube'?
     (!data.configured?'<p>'+tr('Configura a aplicação OAuth do YouTube uma vez para estes destinos.')+'</p><label>OAuth Client ID<input name="clientId" autocomplete="off"></label><label>OAuth Client Secret<input type="password" name="clientSecret" autocomplete="new-password"></label>':'')+
     button('Autorizar outra conta YouTube','google','primary'):
-    '<label>'+tr('Token de acesso da Página Facebook')+'<input name="pageToken" type="password" autocomplete="new-password"></label>'+button('Ligar Página','facebook','primary'))+
+    '<div data-page-login></div><label>'+tr('Token de acesso da Página Facebook')+'<input name="pageToken" type="password" autocomplete="new-password"></label>'+button('Ligar Página','facebook','primary'))+
    (data.linked?'<div class="actions">'+button('Desassociar deste destino','unlink','text-button')+button('Remover autorização guardada','forget','text-button')+'</div>':'')+
    '</fieldset><div role="status" class="publication-status" aria-live="polite"></div>';
  }
@@ -92,7 +93,25 @@ async function accountDialog(channel,api){
   }catch(error){status.textContent=tr(error.message);}
   finally{busy=false;if(modal.isConnected)body.querySelector('fieldset').disabled=false;}
  });
- render();modal.showModal();return done;
+ render();modal.showModal();
+ const pageLogin=body.querySelector('[data-page-login]');
+ if(channel.platform==='Facebook' && pageLogin){
+  offerLogin(pageLogin,'Facebook',api,(account,state)=>{
+   pageLogin.querySelector('button[data-bind-page]')?.remove();
+   if(!account)return;
+   const confirm=document.createElement('button');
+   confirm.type='button';confirm.dataset.bindPage='';confirm.textContent=tr('Associar ao destino');
+   confirm.onclick=async()=>{
+    if(busy)return;
+    busy=true;body.querySelector('fieldset').disabled=true;
+    try{await api(endpoint+'/facebook',{loginState:state,accountId:account.id});modal.close();}
+    catch(error){statusMessage(tr(error.message));}
+    finally{busy=false;body.querySelector('fieldset').disabled=false;}
+   };
+   pageLogin.append(confirm);
+  });
+ }
+ return done;
 }
 
 export async function openBulkEditor({api,channel,initial={},selectedIds}){
