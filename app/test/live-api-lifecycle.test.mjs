@@ -58,7 +58,10 @@ test('destination edits synchronize chat names and removal or platform changes c
  chat.connections.set(id,connection);chat.add(connection,{remoteId:'review-message',author:'Viewer',text:'Hello'});
  assert.equal((await request(app,'/api/channels/'+id,{name:'New name',platform:'YouTube',url:'rtmp://localhost/live',key:''},'PUT')).status,200);
  assert.equal(chat.connections.get(id),connection);assert.equal(connection.name,'New name');assert.equal(chat.messages[0].channelName,'New name');
- assert.equal((await request(app,'/api/channels/'+id,{name:'New name',platform:'Twitch',url:'rtmp://localhost/live',key:''},'PUT')).status,200);
+ const twitch={name:'New name',platform:'Twitch',url:'rtmp://localhost/live',key:''};
+ assert.equal((await request(app,'/api/channels/'+id,twitch,'PUT')).status,400);
+ assert.equal(chat.connections.get(id),connection);assert.equal(chat.messages.length,1);
+ assert.equal((await request(app,'/api/channels/'+id,{...twitch,key:'twitch-review-key'},'PUT')).status,200);
  assert.equal(chat.connections.size,0);assert.equal(chat.messages.length,0);
  connection.platform='Twitch';connection.status='connected';chat.connections.set(id,connection);chat.add(connection,{remoteId:'review-next',author:'Viewer',text:'Next'});
  assert.equal((await request(app,'/api/channels/'+id,{},'DELETE')).status,200);
