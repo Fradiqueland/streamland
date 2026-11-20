@@ -38,6 +38,40 @@ test('restore rejects non-string schedule timestamps before corrupting dashboard
  const backup=await exportBackup(source.store,source.studio.vault,{scope:'all',password:pass,interface:preferences}),before=JSON.stringify(target.store.data);
  assert.equal((await request(target,'/api/backups/restore',{backup,password:pass,confirmed:true})).status,400);assert.equal(JSON.stringify(target.store.data),before);
 });
+
+test('encrypted backup retains inactive schedule history after normal removal of its sources and channels',async t=>{
+ const source=await fixture(t),target=await fixture(t),channelId=seed(source);
+ source.store.update(s=>{
+  const schedule=s.schedules[0];
+  Object.assign(schedule,{status:'triggered',armed:false});
+  s.schedules.push({...schedule,id:'direct-history',mediaId:'video-a',playlistId:null,status:'cancelled'});
+ });
+ const history=structuredClone(source.store.data.schedules);
+ source.studio.remove('playlists','playlist-a');
+ source.studio.remove('media','video-a');
+ source.studio.remove('channels',channelId);
+ const backup=await exportBackup(source.store,source.studio.vault,{scope:'project',password:pass});
+ assert.equal((await request(target,'/api/backups/restore',{backup,password:pass,confirmed:true})).status,200);
+ assert.deepEqual(target.store.data.schedules,history);
+ assert.deepEqual(target.store.data.channels,[]);
+ assert.deepEqual(target.store.data.media,[]);
+ assert.deepEqual(target.store.data.playlists,[]);
+});
+
+test('active schedules require existing sources and channels, and historical references must be valid IDs',async t=>{
+ const app=await fixture(t);seed(app);
+ const envelope=await exportBackup(app.store,app.studio.vault,{scope:'project',password:pass});
+ const payload=await decryptBackup(envelope,pass);
+ for(const status of ['pending','starting']){
+  for(const changed of [{playlistId:'removed'},{playlistId:null,mediaId:'removed'},{channelIds:['removed']}]){
+   const copy=structuredClone(payload);
+   Object.assign(copy.data.schedules[0],changed,{status});
+   assert.throws(()=>prepareBackupRestore(copy,app.store.data,app.studio.vault,app.store.directory));
+  }
+ }
+ const schedule=payload.data.schedules[0];Object.assign(schedule,{status:'triggered',channelIds:['__proto__']});
+ assert.throws(()=>prepareBackupRestore(payload,app.store.data,app.studio.vault,app.store.directory));
+});
 test('full encrypted backup restores the same IDs, ordering, duplicates, keys, settings and history into a different vault',async t=>{
  const source=await fixture(t),target=await fixture(t),cid=seed(source);target.studio.saveChannel({name:'Discarded channel',url:'rtmp://localhost/live',key:'OLD'});
  const exported=await request(source,'/api/backups/export',{scope:'all',password:pass,interface:preferences});assert.equal(exported.status,200);const backup=await exported.json(),encoded=JSON.stringify(backup);assert.ok(!encoded.includes('CHANNEL-PRIVATE'));assert.ok(!encoded.includes('SMTP-PRIVATE'));assert.ok(!encoded.includes('Original channel'));

@@ -20,7 +20,8 @@ function fail(message='Cópia de segurança inválida.'){throw new AppError(mess
 function password(value){if(typeof value!=='string'||value.length<10||value.length>1024)fail('Use uma palavra-passe com pelo menos 10 caracteres.');return value;}
 function scope(value){if(!['all','project','settings'].includes(value))fail();return value;}
 function text(value,max=3000){if(typeof value!=='string'||value.length>max||/[\x00-\x1f]/.test(value))fail();return value;}
-function ids(items,max=Infinity){if(!Array.isArray(items)||items.length>max)fail();const seen=new Set();for(const item of items){if(!item||typeof item.id!=='string'||!/^[\w-]{1,100}$/.test(item.id)||Object.hasOwn(Object.prototype,item.id)||seen.has(item.id))fail();seen.add(item.id);}return seen;}
+function validId(value){return typeof value==='string'&&/^[\w-]{1,100}$/.test(value)&&!Object.hasOwn(Object.prototype,value);}
+function ids(items,max=Infinity){if(!Array.isArray(items)||items.length>max)fail();const seen=new Set();for(const item of items){if(!validId(item?.id)||seen.has(item.id))fail();seen.add(item.id);}return seen;}
 function prefs(input){if(!input||!['en','es','fr','hi','ar','zh','bn','ru','id','pt-PT'].includes(input.language)||!['list','grid'].includes(input.layout)||typeof input.compact!=='boolean')fail('Preferências da interface inválidas.');return{language:input.language,layout:input.layout,compact:input.compact};}
 export async function exportBackup(store,vault,input){
  const selected=scope(input.scope),snapshot=structuredClone(store.data),data={};
@@ -43,7 +44,7 @@ export async function decryptBackup(envelope,pass){
 export function prepareBackupRestore(payload,current,vault,directory,{persistAssets=true}={}){
  if(!payload||payload.version!==1||!payload.data||typeof payload.data!=='object')fail();const selected=scope(payload.scope),data=payload.data,next=structuredClone(current);
  if(selected!=='settings'){
-  const mediaIds=ids(data.media),channelIds=ids(data.channels),playlistIds=ids(data.playlists);ids(data.schedules);
+  const mediaIds=ids(data.media),channelIds=ids(data.channels);ids(data.playlists);ids(data.schedules);
   next.media=data.media.map(m=>{
    text(m.title,200);text(m.path,4000);
    if(m.source)sourceUrl(m.path);else if(!path.win32.isAbsolute(m.path)&&!path.posix.isAbsolute(m.path))fail();
@@ -55,9 +56,14 @@ export function prepareBackupRestore(payload,current,vault,directory,{persistAss
   next.playlists=data.playlists.map(p=>{text(p.name,100);if(!Array.isArray(p.mediaIds)||p.mediaIds.some(id=>!mediaIds.has(id))||typeof p.loop!=='boolean'||!['720p','1080p'].includes(p.quality))fail();return p;});
   const nonemptyPlaylist=id=>next.playlists.some(playlist=>playlist.id===id&&playlist.mediaIds.length>0);
   next.schedules=data.schedules.map(s=>{
-   if(Boolean(s.mediaId)===Boolean(s.playlistId)||(s.mediaId&&!mediaIds.has(s.mediaId))||(s.playlistId&&!playlistIds.has(s.playlistId))||(s.playlistId&&['pending','starting'].includes(s.status)&&!nonemptyPlaylist(s.playlistId))||!Array.isArray(s.channelIds)||!s.channelIds.length||s.channelIds.some(id=>!channelIds.has(id))||new Set(s.channelIds).size!==s.channelIds.length||typeof s.at!=='string'||!Number.isFinite(Date.parse(s.at))||typeof s.armed!=='boolean'||!['pending','starting','triggered','missed','error','cancelled','interrupted'].includes(s.status))fail();
+   const active=['pending','starting'].includes(s.status);
+   if(!active&&!['triggered','missed','error','cancelled','interrupted'].includes(s.status))fail();
+   if(Boolean(s.mediaId)===Boolean(s.playlistId)||!validId(s.mediaId||s.playlistId)||!Array.isArray(s.channelIds)||!s.channelIds.length||!s.channelIds.every(validId)||new Set(s.channelIds).size!==s.channelIds.length)fail();
+   // Finished schedules retain the original IDs after their video, playlist or channel is removed.
+   if(active&&((s.mediaId&&!mediaIds.has(s.mediaId))||(s.playlistId&&!nonemptyPlaylist(s.playlistId))||s.channelIds.some(id=>!channelIds.has(id))))fail();
+   if(typeof s.at!=='string'||!Number.isFinite(Date.parse(s.at))||typeof s.armed!=='boolean')fail();
    try{new Intl.DateTimeFormat('en',{timeZone:s.timeZone||'UTC'});}catch{fail();}
-   return s.status==='starting'?{...s,status:'interrupted',armed:false}:s;
+   return s.status==='starting'?{...s,status:'interrupted',armed:false}:active?s:{...s,armed:false};
   });
   next.channelPlans={};for(const [cid,p] of Object.entries(data.channelPlans||{})){
    if(!channelIds.has(cid)||!p||Boolean(p.mediaId)===Boolean(p.playlistId)||(p.mediaId&&!mediaIds.has(p.mediaId))||(p.playlistId&&!nonemptyPlaylist(p.playlistId))||!Number.isInteger(p.countdown)||p.countdown<0||p.countdown>120)fail();next.channelPlans[cid]=p;

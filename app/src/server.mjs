@@ -97,11 +97,11 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       const body = !['GET', 'HEAD'].includes(req.method) ? await readJson(req,limit) : {};
       if (shuttingDown) throw new AppError('A aplicação está a encerrar.', 503);
       if(restoring&&!['GET','HEAD'].includes(req.method)&&pathname!=='/api/shutdown')throw new AppError('Aguarde o restauro da cópia de segurança.',409);
-      if (pathname === '/api/channel-login/providers' && req.method === 'GET') return json(res, {providers:await login.providers()});
+      if (pathname === '/api/channel-login/providers' && req.method === 'GET') return json(res, await login.providers());
       if (pathname === '/api/channel-login' && req.method === 'POST') return json(res, login.start(body.provider, new URL(base).port));
       const loginRoute = /^\/api\/channel-login\/([A-Za-z0-9_-]{43})$/.exec(pathname);
       if (loginRoute && req.method === 'GET') return json(res, login.status(loginRoute[1]));
-      if (loginRoute && req.method === 'DELETE') { login.sessions.delete(loginRoute[1]); return json(res,{ok:true}); }
+      if (loginRoute && req.method === 'DELETE') { login.discard(loginRoute[1]); return json(res,{ok:true}); }
       if (pathname === '/api/ready' && req.method === 'GET') { res.setHeader('X-Go-Streams-Ready', '1'); return json(res, { ready: true }); }
       if(pathname==='/api/capture/start'&&req.method==='POST')return json(res,feeds.create(body),201);
       const captureStop=/^\/api\/capture\/([\w-]+)\/stop$/.exec(pathname);
@@ -140,7 +140,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
         if (action==='facebook' && req.method==='POST' && c.platform==='Facebook' && body.loginState) {
           const page=login.selected(body.loginState, c.platform, body.accountId);
           bindPage(c, page);
-          login.sessions.delete(body.loginState);
+          login.discard(body.loginState);
           return json(res,{linked:manager.identity(c)});
         }
         if(action==='facebook' && req.method==='POST' && c.platform==='Facebook')return json(res,{linked:await manager.connectPage(c,body.pageToken)});
@@ -201,7 +201,19 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if(playlistName&&req.method==='PUT')return json(res,studio.renamePlaylist(playlistName[1],body.name));
       if (pathname === '/api/playlists' && req.method === 'POST') return json(res, { id: studio.savePlaylist(body) }, 201);
       const entity = /^\/api\/(channels|playlists|media|schedules)\/([\w-]+)$/.exec(pathname);
-      if (entity && req.method === 'DELETE') { studio.remove(entity[1], entity[2],{detachFromPlaylists:body.detachFromPlaylists===true}); if(entity[1]==='channels')chat.syncChannel(entity[2]); return json(res, { ok: true }); }
+      if (entity && req.method === 'DELETE') {
+        const before=store.data;
+        studio.remove(entity[1],entity[2],{detachFromPlaylists:body.detachFromPlaylists===true});
+        if (entity[1]==='channels') {
+          try { detachChannelAccount(entity[2]); }
+          catch (error) {
+            store.update(s=>{s.channels=before.channels;if(before.channelPlans)s.channelPlans=before.channelPlans;});
+            throw error;
+          }
+          chat.syncChannel(entity[2]);
+        }
+        return json(res,{ok:true});
+      }
       if (entity && req.method === 'PUT' && entity[1] === 'channels') { const id=saveChannel(body, entity[2]);chat.syncChannel(id);return json(res, { id }); }
       if (entity && req.method === 'PUT' && entity[1] === 'playlists') return json(res, { id: studio.savePlaylist(body, entity[2]) });
       if (entity && req.method === 'PUT' && entity[1] === 'media') { studio.renameMedia(entity[2], body.title); return json(res, { ok: true }); }
@@ -307,21 +319,31 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
     manager.put(channel,{id:page.id,name:page.name,accessToken:page.pageToken,generation:crypto.randomUUID()});
     manager.cancel(channel.id);
   }
+  function detachChannelAccount(id) {
+    const manager=chat.auth.publication, binding=manager.store().bindings[id];
+    if (binding) manager.bind({id,platform:binding.platform},'');
+    else manager.cancel(id);
+  }
   function saveChannel(input, id) {
-    if (!input.loginState) return studio.saveChannel(input,id);
-    const account=login.selected(input.loginState,input.platform,input.accountId);
-    if (!account.key && !input.key) throw new AppError('Configure a chave de transmissão deste canal.');
     const before=store.data.channels;
-    const saved=studio.saveChannel({...input,url:account.url || input.url,key:account.key || input.key},id);
+    const previous=before.find(c=>c.id===id);
+    const account=input.loginState ? login.selected(input.loginState,input.platform,input.accountId) : null;
+    if (account && !account.key && !input.key) throw new AppError('Configure a chave de transmissão deste canal.');
+    const saved=studio.saveChannel(account ? {...input,url:account.url || input.url,key:account.key || input.key} : input,id);
     try {
       const channel=details.channel(saved);
-      if (input.platform==='Facebook') bindPage(channel, account);
-      else chat.auth.publication.put(channel,{id:account.id,name:account.name,generation:crypto.randomUUID()});
+      if (account) {
+        if (channel.platform==='Facebook') bindPage(channel,account);
+        else {
+          chat.auth.publication.put(channel,{id:account.id,name:account.name,generation:crypto.randomUUID()});
+          chat.auth.publication.cancel(saved);
+        }
+        login.discard(input.loginState);
+      } else if (previous && previous.platform!==channel.platform) detachChannelAccount(saved);
     } catch (error) {
       store.update(s=>{s.channels=before;});
       throw error;
     }
-    login.sessions.delete(input.loginState);
     return saved;
   }
   const server = http.createServer(handler);

@@ -1,14 +1,12 @@
 import {tr,localeTag} from './i18n.js';
 import {escapeHtml as esc} from './studio-ui.js';
+import {destinations} from './channel-guide.js';
 import {broadcastFields as fields,broadcastProfile,fieldLimit} from './broadcast-fields.js';
 
 const imageHint='Imagem PNG ou JPG até 2 MB.';
-export const providerPanels={
- YouTube:'https://studio.youtube.com/',Twitch:'https://dashboard.twitch.tv/',
- Facebook:'https://www.facebook.com/live/producer/',Instagram:'https://www.instagram.com/',
- TikTok:'https://www.tiktok.com/live/creator',LinkedIn:'https://www.linkedin.com/',
- Restream:'https://app.restream.io/', 'Amazon Live':'https://www.amazon.com/live'
-};
+export const providerPanels=Object.fromEntries(
+ Object.entries(destinations).filter(([, [url]])=>url).map(([platform,[url]])=>[platform,url])
+);
 const chatKeys=new Set(['chatEnabled','chatReplay','chatSummary','chatTranslate','leaderboard','participants','reactions','slow','slowSeconds','subscribers','followers','emotes']);
 function messageText(message){
  const prefix='Valor inválido. ';

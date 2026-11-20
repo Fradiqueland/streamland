@@ -149,6 +149,26 @@ test('project import merges references and repeated clips without replacing keys
   assert.equal(state.schedules[1].playlistId,imported.id); assert.equal(state.schedules[1].armed,false);
   assert.equal(state.channels[0].secret,before); assert.equal(f.studio.jobs.size,0);
 });
+for(const [label,platform,channelUrl,reuse] of [
+  ['different platforms','Instagram','https://example.test/music',false],
+  ['different Pages','Facebook','https://example.test/sport',false],
+  ['matching Page','Facebook','https://example.test/music',true],
+  ['older project without a public URL','Facebook','',true],
+])test('channel import matches the right destination for '+label,async()=>{
+  const f=setup(),studio=f.studio;
+  studio.saveChannel({name:'Local',platform:'Facebook',url:'rtmp://127.0.0.1:9/live',key:'LOCAL-PAGE',channelUrl:'https://example.test/music'},f.channelId);
+  studio.schedule({playlistId:f.playlistId,channelIds:[f.channelId],at:new Date(Date.now()+60000).toISOString()});
+  const project=backup(f);
+  Object.assign(project.channels[0],{id:'incoming-channel',platform,channelUrl});
+  project.schedules[0].channelIds=['incoming-channel'];
+  const result=await studio.importProject(project);
+  const state=studio.state(), importedId=state.schedules.at(-1).channelIds[0];
+  assert.equal(result.channels,reuse?0:1);
+  assert.equal(importedId===f.channelId,reuse);
+  assert.equal(state.channels.find(c=>c.id===f.channelId).hasKey,true);
+  assert.equal(state.channels.find(c=>c.id===importedId).hasKey,reuse);
+  assert.equal(state.schedules.at(-1).armed,false);
+});
 test('new imported channels have no key and cannot transmit until configured', async () => {
   const source=setup(); const directory=fs.mkdtempSync(path.join(root,'empty-'));
   const store=new Store(directory); const dest=new Studio(store,new Vault(directory,{portable:true})); studios.push(dest);

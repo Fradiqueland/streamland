@@ -16,7 +16,11 @@ const directory = fs.mkdtempSync(path.join(base, 'data-'));
 const clip = path.join(directory, 'Ensaio de emissão.mp4');
 await runProcess('ffmpeg', ['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=640x360:rate=30','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','2','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-ac','2','-y',clip]);
 let folderPickerWait,chatSetupWait,projectExportResponse;
-const app = await createApplication({ directory, port: 0, listen: true, clock: false,folderPicker:async()=>{if(folderPickerWait)await folderPickerWait;return path.join(directory,'Chosen recordings');} });
+let accountServiceOnline = false;
+const app = await createApplication({ directory, port: 0, listen: true, clock: false,
+  channelRequest: async () => accountServiceOnline
+    ? Response.json({providers:['Facebook','Instagram']}) : Response.error(),
+  folderPicker:async()=>{if(folderPickerWait)await folderPickerWait;return path.join(directory,'Chosen recordings');} });
 // Browser-managed downloads can bypass Playwright routing. Keep the real local
 // HTTP endpoint available and inspect its actual response without replacing it.
 app.server.prependListener('request',(req,res)=>{if(new URL(req.url,app.base).pathname==='/api/export'){progress('project-export-native',{event:'request'});res.once('finish',()=>{projectExportResponse={status:res.statusCode,type:String(res.getHeader('content-type')||''),disposition:String(res.getHeader('content-disposition')||'')};progress('project-export-native',{event:'finish',response:projectExportResponse});});}});
@@ -183,6 +187,21 @@ try {
     if(await choice.inputValue()!=='Personalizado')assert.match(await guide.locator('ol a').getAttribute('href'),/^https:\/\//);
     checks++;
   }
+  for (const platform of ['Facebook','Instagram']) {
+    await page.locator('#modal-form input[name=platform][value="'+platform+'"]').locator('..').click();
+    await page.locator('#modal-form [data-account-authorize]').waitFor({state:'visible'});
+    assert.ok(await page.locator('#modal-form [data-channel-login] details').isVisible());
+    checks++;
+  }
+  const retryAccount=page.locator('#modal-form button[data-account-authorize]:enabled');
+  await retryAccount.waitFor({state:'visible'});
+  accountServiceOnline=true;
+  await retryAccount.click();
+  const authorization=page.locator('#modal-form a[data-account-authorize]');
+  await authorization.waitFor({state:'visible'});
+  const target=new URL(await authorization.getAttribute('href'));
+  assert.equal(target.origin,'https://contas.streamland.antoniofradique.net');
+  assert.equal(target.searchParams.get('provider'),'Instagram');checks++;
   await platformChoices.first().locator('..').click();
   await page.getByLabel('Nome do canal',{exact:true}).fill('Canal de ensaio');
   await page.getByLabel('Servidor RTMP / RTMPS',{exact:true}).fill('rtmp://127.0.0.1:9/live');

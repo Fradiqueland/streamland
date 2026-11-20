@@ -250,7 +250,7 @@ export class Studio {
     if (this.busyChannel(channelId)) fail('Pare a transmissão antes de editar o canal.', 409);
     const valid = validateChannel(input, existing);
     if (this.store.data.channels.some(c => c.id !== channelId && c.name.toLowerCase() === valid.name.toLowerCase())) fail('Já existe um canal com esse nome.');
-    if (valid.key === null && !existing.secret) fail('Configure a chave de transmissão deste canal.');
+    if (valid.key === null && (!existing.secret || valid.platform !== existing.platform)) fail('Configure a chave de transmissão deste canal.');
     const secretValue = valid.key === null ? this.vault.decrypt(existing.secret) : valid.key;
     if (this.store.data.channels.some(c => c.id !== channelId && c.url === valid.url && c.secret && this.vault.decrypt(c.secret) === secretValue)) fail('Este destino e chave já estão configurados noutro canal.');
     const channel = { id: existing?.id || id(), name: valid.name, url: valid.url, platform: valid.platform, channelUrl: valid.channelUrl, producerUrl: valid.producerUrl, secret: valid.key === null ? existing.secret : this.vault.encrypt(valid.key), autoRestart: input.autoRestart === undefined ? existing?.autoRestart === true : input.autoRestart === true };
@@ -377,7 +377,10 @@ export class Studio {
           if (!existing) { state.media.push({ ...m, id: newId }); result.media++; }
         }
         for (const c of channels) {
-          const existing = state.channels.find(x => x.name.toLowerCase() === c.name.toLowerCase() && x.url === c.url);
+          const existing = state.channels.find(x =>
+            x.name.toLowerCase() === c.name.toLowerCase() && x.url === c.url &&
+            (x.platform || 'Personalizado') === c.platform &&
+            (!x.channelUrl || !c.channelUrl || x.channelUrl === c.channelUrl));
           const newId = existing?.id || id(); maps.channels.set(c.id, newId);
           if (!existing) { state.channels.push({ ...c, id: newId, name: unique(c.name, state.channels) }); result.channels++; }
         }
