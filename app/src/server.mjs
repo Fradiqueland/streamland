@@ -1,3 +1,4 @@
+import {ChannelLogin} from './channel-login.mjs';
 import {BulkPublication} from './bulk-publication.mjs';
 import {thumbnailPreview} from './broadcast-images.mjs';
 import {BroadcastDetails} from './broadcast-details.mjs';
@@ -52,8 +53,8 @@ function serveFile(req, res, file, contentType) {
   if (req.method === 'HEAD' || !stat.size) return res.end();
   const stream = fs.createReadStream(file, { start, end }); stream.on('error', () => res.destroy()); res.on('close', () => stream.destroy()); stream.pipe(res);
 }
-export async function createApplication({ directory = process.env.GO_STREAMS_DATA || defaultDataDirectory(root), port = 4317, portableVault, picker = nativePicker, folderPicker = nativeDirectoryPicker, clock = true, listen = true, downloadOptions, notificationOptions, updateOptions, remoteOptions, liveOptions, chatOptions } = {}) {
-  let store, vault, studio, downloads, notifications, updates, remoteSources, chat, recordings, feeds, details, bulk;
+export async function createApplication({ directory = process.env.GO_STREAMS_DATA || defaultDataDirectory(root), port = 4317, portableVault, picker = nativePicker, folderPicker = nativeDirectoryPicker, clock = true, listen = true, downloadOptions, notificationOptions, updateOptions, remoteOptions, liveOptions, chatOptions, channelRequest } = {}) {
+  let store, vault, studio, downloads, notifications, updates, remoteSources, chat, recordings, feeds, details, bulk, login;
   const token = crypto.randomBytes(32).toString('hex'); let base = '', shuttingDown = false, restoring = false, healthCache;
   const handler = async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Referrer-Policy', 'no-referrer');
@@ -64,6 +65,11 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if (req.headers.origin && req.headers.origin !== base) throw new AppError('Origem recusada.', 403);
       const url = new URL(req.url, base); const pathname = url.pathname;
       if(pathname.startsWith('/source/'))return await remoteSources.handle(req,res);
+      if (pathname === '/oauth/channel' && req.method === 'GET') {
+        await login.callback(url.searchParams);
+        res.writeHead(200, {'Content-Type':'text/plain; charset=utf-8'});
+        return res.end('Streamland · Return to the app / Volte ao Streamland.');
+      }
       if(pathname==='/oauth/youtube'&&req.method==='GET'){
         await chat.auth.callback(url.searchParams);
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end('<!doctype html><html lang="en"><title>Streamland — Account connected</title><h1>YouTube account connected</h1><p>You can close this tab and return to Streamland.</p></html>');
@@ -91,6 +97,11 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       const body = !['GET', 'HEAD'].includes(req.method) ? await readJson(req,limit) : {};
       if (shuttingDown) throw new AppError('A aplicação está a encerrar.', 503);
       if(restoring&&!['GET','HEAD'].includes(req.method)&&pathname!=='/api/shutdown')throw new AppError('Aguarde o restauro da cópia de segurança.',409);
+      if (pathname === '/api/channel-login/providers' && req.method === 'GET') return json(res, {providers:await login.providers()});
+      if (pathname === '/api/channel-login' && req.method === 'POST') return json(res, login.start(body.provider, new URL(base).port));
+      const loginRoute = /^\/api\/channel-login\/([A-Za-z0-9_-]{43})$/.exec(pathname);
+      if (loginRoute && req.method === 'GET') return json(res, login.status(loginRoute[1]));
+      if (loginRoute && req.method === 'DELETE') { login.sessions.delete(loginRoute[1]); return json(res,{ok:true}); }
       if (pathname === '/api/ready' && req.method === 'GET') { res.setHeader('X-Go-Streams-Ready', '1'); return json(res, { ready: true }); }
       if(pathname==='/api/capture/start'&&req.method==='POST')return json(res,feeds.create(body),201);
       const captureStop=/^\/api\/capture\/([\w-]+)\/stop$/.exec(pathname);
@@ -126,6 +137,12 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
         if(details.applying.has(id))throw new AppError('Aguarde a aplicação das definições.',409);
         if(!action && req.method==='PUT')return json(res,{linked:manager.bind(c,body.accountId)});
         if(action==='authorize' && req.method==='POST' && c.platform==='YouTube')return json(res,manager.begin(c));
+        if (action==='facebook' && req.method==='POST' && c.platform==='Facebook' && body.loginState) {
+          const page=login.selected(body.loginState, c.platform, body.accountId);
+          bindPage(c, page);
+          login.sessions.delete(body.loginState);
+          return json(res,{linked:manager.identity(c)});
+        }
         if(action==='facebook' && req.method==='POST' && c.platform==='Facebook')return json(res,{linked:await manager.connectPage(c,body.pageToken)});
         if(action==='forget' && req.method==='POST' && body.confirmed===true && manager.identity(c)?.id===body.accountId){
          manager.forget(c.platform,body.accountId);return json(res,{ok:true});
@@ -174,7 +191,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
        return json(res,{preview:await thumbnailPreview(body.path)});
       }
       if (pathname === '/api/media/pick' && req.method === 'POST') return json(res, { paths: await picker() });
-      if (pathname === '/api/channels' && req.method === 'POST') return json(res, { id: studio.saveChannel(body) }, 201);
+      if (pathname === '/api/channels' && req.method === 'POST') return json(res, { id: saveChannel(body) }, 201);
       const plan=/^\/api\/channels\/([\w-]+)\/(plan|start)$/.exec(pathname);
       if(plan&&req.method==='PUT'&&plan[2]==='plan')return json(res,studio.saveChannelPlan(plan[1],body));
       if(plan&&req.method==='POST'&&plan[2]==='start')return json(res,{jobs:await studio.startChannelPlan(plan[1],body)});
@@ -185,7 +202,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if (pathname === '/api/playlists' && req.method === 'POST') return json(res, { id: studio.savePlaylist(body) }, 201);
       const entity = /^\/api\/(channels|playlists|media|schedules)\/([\w-]+)$/.exec(pathname);
       if (entity && req.method === 'DELETE') { studio.remove(entity[1], entity[2],{detachFromPlaylists:body.detachFromPlaylists===true}); if(entity[1]==='channels')chat.syncChannel(entity[2]); return json(res, { ok: true }); }
-      if (entity && req.method === 'PUT' && entity[1] === 'channels') { const id=studio.saveChannel(body, entity[2]);chat.syncChannel(id);return json(res, { id }); }
+      if (entity && req.method === 'PUT' && entity[1] === 'channels') { const id=saveChannel(body, entity[2]);chat.syncChannel(id);return json(res, { id }); }
       if (entity && req.method === 'PUT' && entity[1] === 'playlists') return json(res, { id: studio.savePlaylist(body, entity[2]) });
       if (entity && req.method === 'PUT' && entity[1] === 'media') { studio.renameMedia(entity[2], body.title); return json(res, { ok: true }); }
       if (entity && req.method === 'PUT' && entity[1] === 'schedules') return json(res,studio.schedule(body,entity[2]));
@@ -280,10 +297,33 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       }
       if (pathname === '/api/shutdown' && req.method === 'POST') { json(res, { ok: true }); setImmediate(() => close().catch(()=>{console.error('O encerramento terminou com falhas.');process.exitCode=1;})); return; }
       if(pathname==='/program.png'&&['GET','HEAD'].includes(req.method))return serveFile(req,res,path.join(root,'src','assets','program.png'));
-      if (['GET', 'HEAD'].includes(req.method) && ['/', '/boot.js', '/app.js', '/recorder.js', '/recording-upload.js', '/recorder-geometry.js', '/video-geometry.js', '/broadcast-fields.js', '/broadcast-editor.js', '/bulk-editor.js', '/live-capture.js', '/live-production.js', '/production-bumpers.js', '/unified-chat.js', '/extras.js', '/studio-ui.js', '/overlays-ui.js', '/timezones.js', '/i18n.js', '/i18n-data.js', '/ui-help.js', '/style.css', '/icon.svg', '/icon.ico', '/icon.webp', '/icon.png', '/antonio-fradique.webp'].includes(pathname)) return serveFile(req, res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
+      if (['GET', 'HEAD'].includes(req.method) && ['/', '/boot.js', '/app.js', '/channel-guide.js', '/channel-login.js', '/recorder.js', '/recording-upload.js', '/recorder-geometry.js', '/video-geometry.js', '/broadcast-fields.js', '/broadcast-editor.js', '/bulk-editor.js', '/live-capture.js', '/live-production.js', '/production-bumpers.js', '/unified-chat.js', '/extras.js', '/studio-ui.js', '/overlays-ui.js', '/timezones.js', '/i18n.js', '/i18n-data.js', '/ui-help.js', '/style.css', '/icon.svg', '/icon.ico', '/icon.webp', '/icon.png', '/antonio-fradique.webp'].includes(pathname)) return serveFile(req, res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
       throw new AppError('Não encontrado.', 404);
     } catch (e) { if (!res.headersSent) json(res, { error: e instanceof AppError ? e.message : 'Ocorreu um erro interno. Os dados existentes foram preservados.' }, e.status || 500); else res.destroy(); }
   };
+  function bindPage(channel, page) {
+    if (!page.pageToken) throw new AppError('Autorize a conta deste destino.');
+    const manager=chat.auth.publication;
+    manager.put(channel,{id:page.id,name:page.name,accessToken:page.pageToken,generation:crypto.randomUUID()});
+    manager.cancel(channel.id);
+  }
+  function saveChannel(input, id) {
+    if (!input.loginState) return studio.saveChannel(input,id);
+    const account=login.selected(input.loginState,input.platform,input.accountId);
+    if (!account.key && !input.key) throw new AppError('Configure a chave de transmissão deste canal.');
+    const before=store.data.channels;
+    const saved=studio.saveChannel({...input,url:account.url || input.url,key:account.key || input.key},id);
+    try {
+      const channel=details.channel(saved);
+      if (input.platform==='Facebook') bindPage(channel, account);
+      else chat.auth.publication.put(channel,{id:account.id,name:account.name,generation:crypto.randomUUID()});
+    } catch (error) {
+      store.update(s=>{s.channels=before;});
+      throw error;
+    }
+    login.sessions.delete(input.loginState);
+    return saved;
+  }
   const server = http.createServer(handler);
   server.requestTimeout = 0; server.headersTimeout = 15000;
   if (listen) await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
@@ -294,6 +334,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
     feeds=new CaptureFeeds(studio,{clock});new LiveCapture(studio, {clock, ...liveOptions});
     chat=new UnifiedChat(studio,{base,clock,...chatOptions});
     studio.chat=chat;
+    login=new ChannelLogin(channelRequest);
     details=new BroadcastDetails(studio,chat.auth);
     bulk=new BulkPublication(details);
     recordings=new LocalRecordings(studio,{clock});studio.recordings=recordings;
@@ -302,6 +343,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
     studio.onScheduleStatus = details => notifications.enqueueSchedule(details);
     if (listen) atomicWrite(sessionFile, `${base}/?launch=${token}`);
   } catch (error) {
+    login?.close();
     // Initialization can fail after services have created timers and resources.
     // Drain every initialized service, preserving the original startup failure.
     const cleanup=await Promise.allSettled([updates,notifications,downloads,studio].filter(Boolean).map(service=>Promise.resolve().then(()=>service.shutdown())));
@@ -314,6 +356,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
   let closeTask;
   function close() {
     if(closeTask)return closeTask;
+    login.close();
     shuttingDown=true;if(timer)clearInterval(timer);
     closeTask=Promise.resolve().then(async()=>{
       // Each service must get its shutdown request, including after a synchronous failure.
