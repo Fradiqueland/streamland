@@ -10,28 +10,51 @@ export class ChannelLogin {
   constructor(request = fetch) {
     this.request = request;
     this.sessions = new Map();
+    this.lifetime = new AbortController();
     this.timer = setInterval(() => this.prune(), 60000);
     this.timer.unref();
   }
   close() {
     clearInterval(this.timer);
+    this.lifetime.abort();
     this.sessions.clear();
   }
-  prune() {
-    for (const [state, item] of this.sessions) if (item.expires <= Date.now()) this.sessions.delete(state);
+  discard(state) {
+    this.sessions.get(state)?.controller?.abort();
+    this.sessions.delete(state);
   }
-  async remote(path, init) {
+  prune() {
+    for (const [state, item] of this.sessions) if (item.expires <= Date.now()) this.discard(state);
+  }
+  async remote(path, init, timeout = 8000) {
+    const signals = [this.lifetime.signal, AbortSignal.timeout(timeout)];
+    if (init?.signal) signals.push(init.signal);
     const response = await this.request(service + path, {
-      ...init, redirect: 'error', signal: AbortSignal.timeout(8000)
+      ...init, redirect: 'error', signal: AbortSignal.any(signals)
     });
     if (!response.ok) throw new AppError('Não foi possível concluir a autorização.', 502);
     return response.json();
   }
-  async providers() {
-    try {
-      const {providers} = await this.remote('/providers');
-      return Array.isArray(providers) ? providers.filter(p => supported.has(p)) : [];
-    } catch { return []; }
+  providers() {
+    // Several open controls can ask concurrently. Release the request as soon
+    // as it settles so a newly configured service is immediately discoverable.
+    this.providerRequest ??= this.remote('/providers')
+      .then(result => {
+        if (!Array.isArray(result?.providers) || !result.providers.every(p => typeof p === 'string')) {
+          throw new Error('Invalid provider list');
+        }
+        const providers = [...new Set(result.providers.filter(p => supported.has(p)))];
+        this.lastDiscovery = {providers, expires:Date.now() + 60000};
+        return {providers};
+      })
+      .catch(() => {
+        if (this.lastDiscovery?.expires > Date.now() && this.lastDiscovery.providers.length) {
+          return {providers:this.lastDiscovery.providers, available:false, stale:true};
+        }
+        return {providers:[], available:false};
+      })
+      .finally(() => { this.providerRequest = null; });
+    return this.providerRequest;
   }
   start(provider, port) {
     this.prune();
@@ -53,22 +76,25 @@ export class ChannelLogin {
   async callback(params) {
     const state = params.get('state'), item = this.get(state);
     if (item.status !== 'waiting') throw expired();
-    if (params.get('cancelled') === '1') { item.status = 'cancelled'; return; }
+    if (params.get('cancelled') === '1') { delete item.verifier; item.status = 'cancelled'; return; }
     const ticket = params.get('ticket');
     if (!/^[A-Za-z0-9_-]{43}$/.test(ticket || '')) throw new AppError('Autorização inválida.');
     item.status = 'redeeming';
+    item.controller = new AbortController();
     try {
       const result = await this.remote('/redeem', {method: 'POST',
-        headers: {'Content-Type':'application/json'}, body: JSON.stringify({ticket, verifier:item.verifier})});
+        headers: {'Content-Type':'application/json'}, body: JSON.stringify({ticket, verifier:item.verifier}),
+        signal:item.controller.signal}, Math.min(120000, Math.max(1, item.expires - Date.now())));
       if (this.get(state) !== item || result.provider !== item.provider || !Array.isArray(result.accounts)) throw expired();
       item.accounts = result.accounts.filter(a => a && typeof a.id === 'string' && a.id && typeof a.name === 'string');
       item.status = item.accounts.length ? 'ready' : 'empty';
+      if (item.status === 'ready') item.expires = Date.now() + 600000;
     } catch (error) { item.status = 'failed'; throw error; }
-    finally { delete item.verifier; }
+    finally { delete item.verifier; delete item.controller; }
   }
   status(state) {
     const item = this.get(state);
-    return {status:item.status, accounts:(item.accounts || []).map(({id,name,channelUrl,url,key}) =>
+    return {status:item.status, expires:item.expires, accounts:(item.accounts || []).map(({id,name,channelUrl,url,key}) =>
       ({id,name,channelUrl:channelUrl || '', url:url || '', hasKey:Boolean(key)}))};
   }
   selected(state, provider, accountId) {

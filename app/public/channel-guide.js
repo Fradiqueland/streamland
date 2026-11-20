@@ -1,4 +1,108 @@
 // Menu paths follow the labels used by the platform dashboards.
+
+const setupByPlatform = {
+  "YouTube": {
+    "pt-PT": "No YouTube Studio, abre a sala de controlo do direto, escolhe a transmissão por codificador e consulta as definições da emissão.",
+    "en": "In YouTube Studio, open the Live Control Room, choose the encoder stream and open its stream settings.",
+    "es": "En YouTube Studio, abre la sala de control en directo, selecciona la emisión con codificador y abre sus ajustes.",
+    "fr": "Dans YouTube Studio, ouvrez la salle de contrôle du direct, sélectionnez le flux par encodeur et ouvrez ses paramètres.",
+    "hi": "YouTube Studio में लाइव कंट्रोल रूम खोलें, एनकोडर वाला प्रसारण चुनें और उसकी स्ट्रीम सेटिंग खोलें।",
+    "ar": "في YouTube Studio، افتح غرفة التحكم بالبث المباشر واختر البث باستخدام برنامج ترميز ثم افتح إعداداته.",
+    "zh": "在 YouTube 工作室中打开直播控制室，选择编码器直播，然后打开该场直播的设置。",
+    "bn": "YouTube Studio-তে লাইভ কন্ট্রোল রুম খুলুন, এনকোডার দিয়ে সম্প্রচার বেছে নিয়ে সেটির সেটিংস খুলুন।",
+    "ru": "В YouTube Studio откройте панель управления трансляциями, выберите эфир с видеокодером и перейдите к его настройкам.",
+    "id": "Di YouTube Studio, buka ruang kontrol live, pilih siaran dengan encoder, lalu buka setelan streaming.",
+  },
+  "Facebook": {
+    "pt-PT": "No Live Producer, confirma o nome da Página onde queres transmitir. Escolhe o software de transmissão como origem do vídeo e abre a configuração da emissão.",
+    "en": "In Live Producer, confirm the destination Page name. Select streaming software as the video source and open stream setup.",
+    "es": "En Live Producer, comprueba el nombre de la página. Elige el software de transmisión como fuente de vídeo y abre la configuración.",
+    "fr": "Dans Live Producer, vérifiez le nom de la Page. Choisissez le logiciel de streaming comme source vidéo et ouvrez les paramètres de diffusion.",
+    "hi": "Live Producer में लक्षित पेज का नाम जाँचें। वीडियो स्रोत के लिए स्ट्रीमिंग सॉफ़्टवेयर चुनें और स्ट्रीम सेटअप खोलें।",
+    "ar": "في Live Producer، تأكد من اسم الصفحة المطلوبة واختر برنامج البث كمصدر للفيديو ثم افتح إعداد البث.",
+    "zh": "在 Live Producer 中确认目标主页名称，选择推流软件作为视频来源，然后打开直播设置。",
+    "bn": "Live Producer-এ পেজের নাম যাচাই করুন। ভিডিওর উৎস হিসেবে স্ট্রিমিং সফটওয়্যার বেছে নিয়ে স্ট্রিম সেটআপ খুলুন।",
+    "ru": "В Live Producer проверьте название Страницы. Выберите программу для трансляции в качестве источника видео и откройте настройки эфира.",
+    "id": "Di Live Producer, periksa nama Halaman tujuan. Pilih perangkat lunak streaming sebagai sumber video dan buka pengaturan siaran.",
+  },
+  "Twitch": {
+    "pt-PT": "No painel do criador, abre as definições de transmissão. Copia a chave de transmissão principal e usa o servidor indicado abaixo.",
+    "en": "Open stream settings in the Creator Dashboard. Copy the primary stream key and use the server shown below.",
+    "es": "Abre los ajustes de transmisión del panel del creador. Copia la clave principal y usa el servidor indicado abajo.",
+    "fr": "Dans le tableau de bord des créateurs, ouvrez les paramètres de stream. Copiez la clé principale et utilisez le serveur indiqué ci-dessous.",
+    "hi": "क्रिएटर डैशबोर्ड में स्ट्रीम सेटिंग खोलें। प्राथमिक स्ट्रीम कुंजी कॉपी करें और नीचे दिया सर्वर इस्तेमाल करें।",
+    "ar": "افتح إعدادات البث في لوحة المنشئ وانسخ مفتاح البث الأساسي واستخدم الخادم المعروض أدناه.",
+    "zh": "在创作者控制台中打开直播设置，复制主推流密钥，并使用下方列出的服务器。",
+    "bn": "ক্রিয়েটর ড্যাশবোর্ডে স্ট্রিমের সেটিংস খুলুন। প্রধান স্ট্রিম কী কপি করে নিচের সার্ভারটি ব্যবহার করুন।",
+    "ru": "В панели автора откройте настройки трансляции. Скопируйте основной ключ и используйте указанный ниже сервер.",
+    "id": "Buka pengaturan streaming di dasbor kreator. Salin kunci streaming utama dan gunakan server yang tercantum di bawah.",
+  },
+  "Instagram": {
+    "pt-PT": "No Instagram pelo computador, abre Criar e escolhe Vídeo em direto. Define o título e o público. Mantém o Live Producer aberto para veres a pré-visualização.",
+    "en": "On Instagram for desktop, open Create and select Live video. Set the title and audience. Keep Live Producer open for the preview.",
+    "es": "En Instagram para ordenador, abre Crear y elige Vídeo en directo. Define el título y el público. Deja Live Producer abierto para ver la vista previa.",
+    "fr": "Sur Instagram depuis un ordinateur, choisissez Créer puis Vidéo en direct. Réglez le titre et le public. Gardez Live Producer ouvert pour voir l’aperçu.",
+    "hi": "कंप्यूटर पर Instagram में बनाएँ और फिर लाइव वीडियो चुनें। शीर्षक और दर्शक चुनें। पूर्वावलोकन के लिए Live Producer खुला रखें।",
+    "ar": "على الكمبيوتر، افتح إنشاء في إنستغرام واختر فيديو مباشرًا. حدد العنوان والجمهور واترك Live Producer مفتوحًا لمشاهدة المعاينة.",
+    "zh": "在电脑版 Instagram 上打开“创建”，选择“直播视频”，设置标题和观众，并保持 Live Producer 打开以查看预览。",
+    "bn": "কম্পিউটারে Instagram খুলে তৈরি করুন থেকে লাইভ ভিডিও বাছুন। শিরোনাম ও দর্শক ঠিক করুন। প্রিভিউ দেখার জন্য Live Producer খোলা রাখুন।",
+    "ru": "На компьютере откройте Instagram, нажмите «Создать» и выберите прямой эфир. Укажите название и аудиторию. Оставьте Live Producer открытым для предпросмотра.",
+    "id": "Di Instagram di komputer, buka Buat lalu pilih Video siaran langsung. Atur judul dan pemirsa. Biarkan Live Producer terbuka untuk melihat pratinjau.",
+  },
+  "TikTok": {
+    "pt-PT": "No Centro LIVE, prepara o direto com título e categoria. Se a conta tiver acesso ao codificador externo, abre os dados de ligação dessa emissão.",
+    "en": "Prepare a broadcast in LIVE Center with a title and category. If your account has external encoder access, open the connection details for that broadcast.",
+    "es": "Prepara el directo en el Centro LIVE con un título y una categoría. Si tienes acceso al codificador externo, abre los datos de conexión de ese directo.",
+    "fr": "Préparez le direct dans le centre LIVE avec un titre et une catégorie. Si votre compte peut utiliser un encodeur externe, ouvrez les paramètres de connexion du direct.",
+    "hi": "LIVE Center में शीर्षक और श्रेणी देकर प्रसारण तैयार करें। अगर खाते में बाहरी एनकोडर की सुविधा है, तो उसी प्रसारण का कनेक्शन विवरण खोलें।",
+    "ar": "جهّز البث في مركز LIVE بعنوان وفئة. إذا كان حسابك يدعم برنامج ترميز خارجيًا فافتح تفاصيل الاتصال لذلك البث.",
+    "zh": "在直播中心填写标题和类别。如果账号可使用外部编码器，请打开这场直播的连接信息。",
+    "bn": "LIVE Center-এ শিরোনাম ও বিভাগ দিয়ে সম্প্রচার তৈরি করুন। অ্যাকাউন্টে বাহ্যিক এনকোডারের সুবিধা থাকলে সেই সম্প্রচারের সংযোগের তথ্য খুলুন।",
+    "ru": "В центре LIVE задайте название и категорию эфира. Если аккаунту доступен внешний видеокодер, откройте данные подключения этого эфира.",
+    "id": "Siapkan siaran di Pusat LIVE dengan judul dan kategori. Jika akun mendukung encoder eksternal, buka detail koneksi siaran tersebut.",
+  },
+  "LinkedIn": {
+    "pt-PT": "Agenda um evento LinkedIn Live. Em Gerir transmissões, seleciona esse evento, abre a preparação do direto, escolhe a região e pede o URL.",
+    "en": "Schedule a LinkedIn Live event. In Manage streams, select that event, open its live setup, choose the region and request the URL.",
+    "es": "Programa un evento de LinkedIn Live. En Gestionar transmisiones, selecciona ese evento, prepara el directo, elige la región y solicita la URL.",
+    "fr": "Programmez un événement LinkedIn Live. Dans la gestion des diffusions, sélectionnez cet événement, préparez le direct, choisissez la région et demandez l’URL.",
+    "hi": "LinkedIn Live इवेंट शेड्यूल करें। स्ट्रीम प्रबंधन में वह इवेंट चुनें, लाइव सेटअप खोलें, क्षेत्र चुनें और URL प्राप्त करें।",
+    "ar": "جدوِل حدثًا في LinkedIn Live. اختر الحدث من إدارة البث وافتح إعداد البث المباشر وحدد المنطقة ثم اطلب العنوان.",
+    "zh": "先安排一场 LinkedIn Live 活动。在管理直播中选择该活动，打开直播准备页面，选择地区并获取地址。",
+    "bn": "LinkedIn Live-এ একটি অনুষ্ঠানের সময় নির্ধারণ করুন। স্ট্রিম পরিচালনায় সেই অনুষ্ঠান বেছে নিন, লাইভ সেটআপ খুলুন, অঞ্চল বেছে URL নিন।",
+    "ru": "Запланируйте мероприятие LinkedIn Live. В управлении трансляциями выберите это мероприятие, откройте подготовку к эфиру, укажите регион и получите адрес.",
+    "id": "Jadwalkan acara LinkedIn Live. Di kelola siaran, pilih acara tersebut, buka persiapan live, pilih wilayah, lalu minta URL.",
+  },
+  "Restream": {
+    "pt-PT": "Cria uma emissão do tipo Codificador | RTMP. Ativa os canais que devem receber o sinal e consulta os dados RTMP dessa emissão.",
+    "en": "Create an Encoder | RTMP stream. Enable the channels that should receive the feed and open the RTMP setup for this stream.",
+    "es": "Crea una emisión de tipo Codificador | RTMP. Activa los canales de destino y abre la configuración RTMP de esa emisión.",
+    "fr": "Créez un flux de type Encodeur | RTMP. Activez les chaînes de destination et ouvrez les paramètres RTMP de ce flux.",
+    "hi": "एनकोडर | RTMP स्ट्रीम बनाएँ। जिन चैनलों पर प्रसारण भेजना है उन्हें चालू करें और इसी स्ट्रीम का RTMP सेटअप खोलें।",
+    "ar": "أنشئ بثًا من نوع برنامج ترميز | RTMP. فعّل القنوات المطلوبة وافتح إعدادات RTMP لهذا البث.",
+    "zh": "创建编码器 RTMP 直播，启用要接收推流的频道，然后打开这场直播的 RTMP 设置。",
+    "bn": "এনকোডার | RTMP স্ট্রিম তৈরি করুন। যে চ্যানেলগুলোতে পাঠাবেন সেগুলো চালু করুন এবং এই স্ট্রিমের RTMP সেটআপ খুলুন।",
+    "ru": "Создайте поток типа «Видеокодер | RTMP». Включите нужные каналы и откройте настройки RTMP этого потока.",
+    "id": "Buat siaran Encoder | RTMP. Aktifkan kanal tujuan lalu buka pengaturan RTMP untuk siaran ini.",
+  },
+  "Amazon Live": {
+    "pt-PT": "Na aplicação Amazon Live Creator para iOS, cria o direto e escolhe Câmara externa como origem do vídeo para obteres o endereço e a chave.",
+    "en": "In Amazon Live Creator for iOS, create the livestream and select External camera as the video source to get the address and key.",
+    "es": "En Amazon Live Creator para iOS, crea el directo y elige Cámara externa como fuente de vídeo para ver la dirección y la clave.",
+    "fr": "Dans Amazon Live Creator pour iOS, créez le direct et choisissez Caméra externe comme source vidéo pour obtenir l’adresse et la clé.",
+    "hi": "iOS पर Amazon Live Creator में लाइव स्ट्रीम बनाएँ और पता व कुंजी पाने के लिए वीडियो स्रोत में बाहरी कैमरा चुनें।",
+    "ar": "في تطبيق Amazon Live Creator لنظام iOS، أنشئ بثًا واختر الكاميرا الخارجية كمصدر للفيديو للحصول على العنوان والمفتاح.",
+    "zh": "在 iOS 版 Amazon Live Creator 中创建直播，选择外部摄像机作为视频源，以获取地址和密钥。",
+    "bn": "iOS-এর Amazon Live Creator-এ লাইভ তৈরি করুন। ঠিকানা ও কী পেতে ভিডিওর উৎস হিসেবে বাহ্যিক ক্যামেরা বেছে নিন।",
+    "ru": "В Amazon Live Creator для iOS создайте трансляцию и выберите внешнюю камеру как источник видео, чтобы получить адрес и ключ.",
+    "id": "Di Amazon Live Creator untuk iOS, buat siaran dan pilih Kamera eksternal sebagai sumber video untuk mendapatkan alamat dan kunci.",
+  },
+};
+
+export function platformInstructions(platform, locale) {
+  const copy = setupByPlatform[platform];
+  return copy?.[locale] ?? copy?.en ?? '';
+}
 export const destinations = {
   YouTube: ['https://studio.youtube.com/', 'Create → Go live → Stream → Stream settings'],
   Facebook: ['https://www.facebook.com/live/producer/', 'Live Producer → Go live → Page → Streaming software → Stream setup'],
@@ -24,3 +128,24 @@ const messages = {
   id: ['Pengaturan manual','Buka dasbor platform','Masuk dengan akun siaran. Pilih Halaman, kanal, atau acara lalu ikuti menu ini','Salin URL server dan kunci streaming untuk acara yang sama. Beri nama kanal di Streamland dan tempel setiap nilai pada kolom yang sesuai.','Simpan kanal. Saat siap, mulai streaming di Streamland, periksa pratinjau di dasbor lalu konfirmasi siaran jika diminta.','Minta alamat RTMP atau RTMPS dan kunci streaming dari penyedia.','Izinkan akun','Pilih akun atau Halaman','Coba lagi','Jika encoder eksternal tidak tersedia, periksa apakah akun dapat menggunakan RTMP.','Otorisasi tidak tersedia atau dibatalkan. Anda dapat melanjutkan secara manual.','Lanjutkan di peramban']
 };
 export function guideText(locale) { return messages[locale] || messages.en; }
+
+export const helpPages = {
+  YouTube: 'https://support.google.com/youtube/answer/2907883',
+  Twitch: 'https://help.twitch.tv/s/article/twitch-stream-key-faq',
+  LinkedIn: 'https://www.linkedin.com/help/linkedin/answer/a564446/',
+  Restream: 'https://support.restream.io/en/articles/6505602-go-live-with-streaming-software'
+};
+
+const loginMessages = {
+  "pt-PT": {"wait": "Aguarde a autorização.", "key": "Chave de transmissão obtida.", "manual": "Introduza o servidor e a chave do direto desta conta."},
+  "ar": {"wait": "بانتظار التفويض.", "key": "تم استلام مفتاح البث.", "manual": "أدخل خادم البث ومفتاحه لهذا الحساب."},
+  "bn": {"wait": "অনুমোদনের অপেক্ষায়।", "key": "স্ট্রিম কী পাওয়া গেছে।", "manual": "এই অ্যাকাউন্টের স্ট্রিম সার্ভার ও কী লিখুন।"},
+  "en": {"wait": "Waiting for authorization.", "key": "Stream key received.", "manual": "Enter the stream server and key for this account."},
+  "es": {"wait": "Esperando autorización.", "key": "Clave de transmisión obtenida.", "manual": "Introduce el servidor y la clave de transmisión de esta cuenta."},
+  "fr": {"wait": "En attente d’autorisation.", "key": "Clé de diffusion reçue.", "manual": "Saisissez le serveur et la clé de diffusion de ce compte."},
+  "hi": {"wait": "प्राधिकरण की प्रतीक्षा है।", "key": "स्ट्रीम कुंजी मिल गई।", "manual": "इस खाते का स्ट्रीम सर्वर और कुंजी दर्ज करें।"},
+  "id": {"wait": "Menunggu otorisasi.", "key": "Kunci siaran diterima.", "manual": "Masukkan server dan kunci siaran akun ini."},
+  "ru": {"wait": "Ожидание авторизации.", "key": "Ключ трансляции получен.", "manual": "Введите сервер и ключ трансляции этого аккаунта."},
+  "zh": {"wait": "正在等待授权。", "key": "已获取推流密钥。", "manual": "请输入此账户的推流服务器和密钥。"}
+};
+export function loginText(locale) { return loginMessages[locale] || loginMessages.en; }
