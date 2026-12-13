@@ -155,7 +155,7 @@ try {
   await page.locator('[data-action="import"]').first().click();
   await page.locator('#modal-form [data-action="import-link"]').click();
   await page.getByLabel('Ligações dos vídeos (uma por linha)',{exact:true}).fill('https://example.test/playlist.m3u8');
-  await page.locator('#modal-form').getByRole('button',{name:'Adicionar por ligação',exact:true}).click();
+  await page.locator('#modal-form').getByRole('button',{name:'Guardar ligações',exact:true}).click();
   await page.locator('#modal-form .form-error').waitFor({state:'visible'});
   assert.equal(app.store.data.media.length,0);
   await page.getByRole('button',{name:'Fechar',exact:true}).click();checks++;

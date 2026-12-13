@@ -47,7 +47,18 @@ test('remote MP4 relay feeds the real FFmpeg playlist without saving source copi
  const {id}=await app.studio.importRemote({url:'https://cdn.example.test/clip.mp4'});
  const playlistId=app.studio.savePlaylist({name:'Remote clips',mediaIds:[id,id],loop:false});
  const [started]=await app.studio.start({playlistId,preview:true});const job=app.studio.jobs.get(started.id);await job.completion;assert.equal(job.status,'completed',job.error);
- const result=await probe(path.join(app.store.directory,'previews',job.output),'ffprobe');assert.ok(result.duration>=3.9);assert.ok(requests>=3);
+ const preview=app.base+'/api/preview/'+job.id;
+ assert.equal((await fetch(preview)).status,401);
+ const {stdout}=await runProcess('ffprobe',[
+   '-v','error','-headers','Cookie: go_streams='+app.token+'\r\n',
+   '-select_streams','v:0','-show_entries','stream=duration,codec_name','-of','json',preview
+ ]);
+ const [video]=JSON.parse(stdout).streams;
+ assert.equal(video.codec_name,'h264');
+ assert.ok(Number(video.duration)>=3.9);
+ assert.ok(requests>=3);
+ assert.ok(app.studio.memoryPreviews.get(job)?.length);
+ assert.ok(!fs.existsSync(path.join(app.store.directory,'previews',job.output)));
  assert.ok(!fs.existsSync(path.join(app.store.directory,'downloads')));assert.ok(!fs.existsSync(path.join(app.store.directory,'converted')));assert.equal(app.store.data.media[0].size,0);
 });
 
