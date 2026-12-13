@@ -19,8 +19,8 @@
 | :--- | :--- | :--- |
 | **Windows** · x64 | Extract the ZIP and run the setup executable. | **[Download for Windows](https://antoniofradique.net/streamland-windows)** |
 | **macOS Universal** · Intel & Apple Silicon | Extract the ZIP and open the PKG on macOS 13.5 or later. | **[Download for Mac](https://antoniofradique.net/streamland-mac)** |
-| **Windows Portable** · x64 | Extract the entire folder to a writable drive and run `Streamland.exe`. | Download page unavailable |
-| **Linux** · x86-64 | Extract the archive in your home directory and run `./Streamland`. | Download page unavailable |
+| **Windows Portable** · x64 | Extract the entire folder to a writable drive and run `Streamland.exe`. | **[Download Windows Portable](https://antoniofradique.net/streamland-windows-portable)** |
+| **Linux** · x86-64 | Extract the archive in your home directory and run `./Streamland`. | **[Download for Linux](https://antoniofradique.net/streamland-linux)** |
 
 The [illustrated guide](docs/Streamland-2.3.1.pdf) covers all four editions. Choose **Other versions** in the sidebar to see the other editions from inside the app.
 
