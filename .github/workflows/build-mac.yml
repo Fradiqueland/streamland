@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
+      - name: Install test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'

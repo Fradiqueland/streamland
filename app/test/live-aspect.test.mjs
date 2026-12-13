@@ -69,7 +69,7 @@ test('invalid live shapes are rejected before reserving feeds, channels or worke
  const f=fixture(t),before=structuredClone(f.store.data);
  for(const aspect of ['original','2:3','1:0','16:9,scale=2:2','',null]){
   assert.throws(()=>f.feeds.create(input(f.id,aspect)),/supported/);
-  assert.throws(()=>f.live.start(input(f.id,aspect)),/supported/);
+  await assert.rejects(f.live.start(input(f.id,aspect)),/supported/);
  }
  assert.equal(f.feeds.active.size,0);assert.equal(f.live.sessions.size,0);assert.equal(f.studio.jobs.size,0);assert.equal(f.workers(),0);assert.deepEqual(f.store.data,before);
 });
@@ -83,15 +83,15 @@ test('the shared video geometry module is served to authenticated browsers for G
 
 for(const [aspect,width,height]of sizes){
  test(`shared ${aspect} live output and local recording retain exact dimensions and screen geometry`,async t=>{
-  const f=fixture(t),before=structuredClone(f.store.data.settings.encoding),feed=f.feeds.create(input(f.id,aspect)),recording=f.recordings.start({confirmed:true,feedId:feed.id,format:'mp4'}),session=f.live.start(input(f.id,aspect,{feedId:feed.id}));
-  assert.throws(()=>f.live.start(input(f.id,aspect==='1:1'?'4:3':'1:1',{feedId:feed.id})),/must match/);
+  const f=fixture(t),before=structuredClone(f.store.data.settings.encoding),feed=f.feeds.create(input(f.id,aspect)),recording=f.recordings.start({confirmed:true,feedId:feed.id,format:'mp4'}),session=await f.live.start(input(f.id,aspect,{feedId:feed.id}));
+  await assert.rejects(f.live.start(input(f.id,aspect==='1:1'?'4:3':'1:1',{feedId:feed.id})),/must match/);
   const completion=f.feeds.get(feed.id).completion;await upload((sequence,request)=>f.feeds.ingest(feed.id,sequence,request));f.feeds.stop(feed.id);await completion;
   await f.recordings.finish(recording.id);const job=f.studio.jobs.get(session.jobs[0].id);await job.completion;assert.equal(job.status,'stopped',job.error);
   await verifyFrame(f.destination,width,height,f.directory,'live');await verifyFrame(f.recordings.media(recording.id),width,height,f.directory,'recording');
   assert.deepEqual(f.store.data.settings.encoding,before);assert.equal(f.recordings.active.size,0);assert.equal(f.feeds.active.size,0);
  });
  test(`direct ${aspect} live encoding retains exact dimensions and screen geometry`,async t=>{
-  const f=fixture(t),session=f.live.start(input(f.id,aspect));await upload((sequence,request)=>f.live.ingest(session.id,sequence,request));f.live.stop(session.id);
+  const f=fixture(t),session=await f.live.start(input(f.id,aspect));await upload((sequence,request)=>f.live.ingest(session.id,sequence,request));f.live.stop(session.id);
   const job=f.studio.jobs.get(session.jobs[0].id);await job.completion;assert.equal(job.status,'stopped',job.error);await verifyFrame(f.destination,width,height,f.directory,'direct');assert.equal(f.live.sessions.size,0);
  });
 }

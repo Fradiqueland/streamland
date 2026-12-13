@@ -84,7 +84,7 @@ for(const strictFirst of [false,true])test('strict preview release receives the 
 
 test('the capture manager acknowledges repeated stop requests only after the encoder has drained',async()=>{
  const feeds=new CaptureFeeds({}, {clock:false}),completion=deferred();let ends=0,settled=false;
- const feed={id:'draining-feed',stopped:false,completion:completion.promise,child:{stdin:{end(){ends++;}},kill(){}}};feeds.active.set(feed.id,feed);
+ const feed={id:'draining-feed',stopped:false,sinks:new Set(),completion:completion.promise,child:{stdin:{end(){ends++;}},kill(){}}};feeds.active.set(feed.id,feed);
  try{
   const first=feeds.stop(feed.id),second=feeds.stop(feed.id);first.then(()=>{settled=true;});await tick();assert.equal(settled,false);assert.equal(first,second);assert.equal(ends,1);
   completion.resolve();await first;assert.equal(settled,true);feeds.active.delete(feed.id);await feeds.stop(feed.id);
@@ -94,7 +94,7 @@ test('the capture manager acknowledges repeated stop requests only after the enc
 test('authenticated capture stop responses wait for the shared encoder completion',async t=>{
  const parent=path.resolve('.tmp');fs.mkdirSync(parent,{recursive:true});const directory=fs.mkdtempSync(path.join(parent,'review16-drain-'));
  const app=await createApplication({directory,listen:false,clock:false,portableVault:true}),completion=deferred();let ended=0;
- const feed={id:'final-slice',stopped:false,completion:completion.promise,child:{stdin:{end(){ended++;}},kill(){}}};app.feeds.active.set(feed.id,feed);
+ const feed={id:'final-slice',stopped:false,sinks:new Set(),completion:completion.promise,child:{stdin:{end(){ended++;}},kill(){}}};app.feeds.active.set(feed.id,feed);
  t.after(async()=>{clearTimeout(feed.timer);completion.resolve();app.feeds.active.delete(feed.id);await app.close();assert.equal(path.dirname(directory),parent);fs.rmSync(directory,{recursive:true,force:true});});
  const headers={Cookie:'go_streams='+app.token,'Content-Type':'application/json','X-Go-Streams':'1'},results=[];
  const one=dispatch(app,'/api/capture/final-slice/stop',{method:'POST',headers,body:'{}'}).then(response=>{results.push(response);return response;});

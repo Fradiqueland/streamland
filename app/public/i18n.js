@@ -14,7 +14,15 @@ export function tr(source){
  if(typeof source!=='string'||current==='pt-PT')return source;
  const key=source.trim(),leading=source.slice(0,source.length-source.trimStart().length),trailing=source.slice(source.trimEnd().length);
  const value=catalogs[current]?.[key]??catalogs.en[key];
- return value===undefined?source:leading+value+trailing;
+ if(value!==undefined)return leading+value+trailing;
+ if(!key.includes('\n'))return source;
+ const lines=key.split('\n');
+ const summary='Nenhum vídeo da playlist está disponível para transmitir.';
+ const itemLine=lines[0]===summary?1:0;
+ if(lines.length!==itemLine+2||!/^\[\d+\/\d+\](?: «[^\r\n]*»)?$/.test(lines[itemLine]))return source;
+ if(itemLine)lines[0]=tr(summary);
+ lines[itemLine+1]=tr(lines[itemLine+1]);
+ return leading+lines.join('\n')+trailing;
 }
 export function applyLocale(doc=globalThis.document){
  if(!doc)return;

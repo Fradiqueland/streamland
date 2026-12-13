@@ -5,6 +5,7 @@
 !/README.md
 !/.github/
 !/app/
+!/docs/
 # Runtime state, local reports, compiled releases and developer dependencies.
 **/data/
 **/.tmp/

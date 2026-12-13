@@ -1,4 +1,4 @@
-// Repeated regression checks requested for the 1.x release. No real accounts,
+// Repeated regression checks for the release. No real accounts,
 // public broadcasts or external application installations are used by this suite.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +9,8 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const requested=Number(process.argv[2]||10);
 if(!Number.isInteger(requested)||requested<1||requested>10)throw Error('Use 1..10 review cycles.');
+const workers=Number(process.env.STREAMLAND_REVIEW_WORKERS||1);
+if(!Number.isInteger(workers)||workers<1||workers>4)throw Error('Use 1..4 review workers.');
 const output=path.join(root,'.tmp','review-loop');fs.mkdirSync(output,{recursive:true});
 const release=path.join(root,'release');fs.mkdirSync(release,{recursive:true});
 const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
@@ -17,10 +19,14 @@ function fingerprint(){
  const hash=crypto.createHash('sha256');
  function visit(relative){for(const entry of fs.readdirSync(path.join(root,relative),{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))){const name=path.join(relative,entry.name);if(entry.isDirectory())visit(name);else if(/\.(?:[cm]?js|json|py|go|cs|html|css|md|nsi|txt)$/i.test(entry.name))hash.update(name.replaceAll('\\','/')+'\0').update(fs.readFileSync(path.join(root,name)));}}
  for(const directory of ['src','public','electron','scripts','test'])visit(directory);
- hash.update(fs.readFileSync(path.join(root,'package.json')));return hash.digest('hex');
+ if(fs.existsSync(path.join(root,'../account-service')))visit('../account-service');
+ for(const file of ['package.json','package-lock.json','README.md','vendor/runtime/downloads.json','vendor/runtime/win32-x64/manifest.json','vendor/runtime/darwin-x64/manifest.json','vendor/runtime/darwin-arm64/manifest.json','vendor/yt-dlp/manifest.json']){
+  const target=path.join(root,file);if(fs.existsSync(target))hash.update(file+'\0').update(fs.readFileSync(target));
+ }
+ return hash.digest('hex');
 }
 const sourceHash=fingerprint();
-const report={version,platform:process.platform,cyclesRequested:requested,cyclesCompleted:0,sourceSHA256:sourceHash,passed:false,cycles:[],realDevicesVerified:false,realProviderAccountsVerified:false};
+const report={version,platform:process.platform,workers,cyclesRequested:requested,cyclesCompleted:0,sourceSHA256:sourceHash,passed:false,cycles:[],realDevicesVerified:false,realProviderAccountsVerified:false};
 const save=()=>fs.writeFileSync(reportFile,JSON.stringify(report,null,2)+'\n');
 save();
 try{
@@ -28,7 +34,7 @@ try{
  for(let index=1;index<=requested;index++){
   if(fingerprint()!==sourceHash)throw Error('Source changed during review; restart the cycles on the final source.');
   const logFile=path.join(output,`cycle-${index}.log`),log=fs.createWriteStream(logFile);const started=Date.now();
-  const child=spawn(process.execPath,['--test','--test-concurrency=1','--test-timeout=60000','--test-reporter=tap',...files],{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe']});
+  const child=spawn(process.execPath,['--test','--test-concurrency='+workers,'--test-timeout=60000','--test-reporter=tap',...files],{cwd:root,windowsHide:true,stdio:['ignore','pipe','pipe']});
   // Retain the full ordinary TAP run so an early failure is visible in CI logs.
   // The cap also bounds diagnostics if a subprocess emits excessive output.
   let tail='',timedOut=false;

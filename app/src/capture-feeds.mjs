@@ -79,6 +79,18 @@ export class CaptureFeeds {
   try{const parts=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>8*1024*1024)throw new AppError('Capture chunk too large.',413);parts.push(Buffer.from(chunk));}if(!size||feed.stopped)throw new AppError('Capture has ended.',410);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new AppError('Capture encoder stopped accepting video.',502)),15000).unref();feed.child.stdin.write(Buffer.concat(parts),error=>{clearTimeout(timer);error?reject(feed.stopped||this.active.get(id)!==feed?new AppError('Capture has ended.',410):new AppError('Capture encoder disconnected.',502)):resolve();});});if(feed.stopped||this.active.get(id)!==feed)throw new AppError('Capture has ended.',410);feed.sequence++;feed.lastInput=Date.now();return {ok:true,sequence:feed.sequence};}
   catch(error){this.stop(id,'Capture input was interrupted.');throw error;}finally{clearTimeout(deadline);feed.receiving=false;}
  }
- stop(id,error=''){const feed=this.active.get(id);if(!feed)return Promise.resolve();if(feed.stopped)return feed.completion;feed.stopped=true;feed.error=error;feed.timer=setTimeout(()=>{try{feed.child.kill();}catch{}},5000).unref();feed.child.stdin.end();return feed.completion;}
+ stop(id,error=''){
+  const feed=this.active.get(id);
+  if(!feed)return Promise.resolve();
+  if(feed.stopped)return feed.completion;
+  feed.stopped=true;
+  feed.error=error;
+  // A clean stop may still have queued frames for the shared recorder.
+  // Keep the short termination deadline for broken inputs and abandoned feeds.
+  const graceMs=!error && feed.sinks.size ? 20000 : 5000;
+  feed.timer=setTimeout(()=>{try{feed.child.kill();}catch{}},graceMs).unref();
+  feed.child.stdin.end();
+  return feed.completion;
+ }
  async shutdown(){clearInterval(this.timer);for(const id of this.active.keys())this.stop(id);await Promise.all([...this.active.values()].map(f=>f.completion));}
 }

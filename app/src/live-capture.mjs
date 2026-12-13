@@ -1,6 +1,6 @@
 import {appendProgramOutput} from './program-output.mjs';
 import crypto from 'node:crypto';
-import {AppError} from './errors.mjs';
+import {AppError, safeEncoderError} from './errors.mjs';
 import {toolsFor} from './core.mjs';
 import {encodingArgs,encodingAspects} from './encoding.mjs';
 import {operationSettings} from './operations.mjs';
@@ -16,12 +16,13 @@ export class LiveCapture {
     this.studio = studio;
     this.sessions = new Map();
     this.subscriptions = new Map();
+    this.pendingDestinations = new Map();
     this.idleTimeout = idleTimeout;
     this.writeTimeout = writeTimeout;
     studio.liveCapture = this;
     if (clock) this.timer = setInterval(() => this.expire(), 2000).unref();
   }
-  start(input) {
+  async start(input) {
     const studio = this.studio;
     const feed = input.feedId ? studio.feeds?.get(input.feedId) : null;
     if(input.feedId&&!feed)fail('Shared capture is unavailable.',410);
@@ -33,13 +34,13 @@ export class LiveCapture {
     if (!['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'].includes(input.mimeType)) fail('This browser does not support live WebM capture. Use Chrome or Edge.');
     if (!Array.isArray(input.channelIds) || !input.channelIds.length || input.channelIds.length > 64 || new Set(input.channelIds).size !== input.channelIds.length) fail('Select destinations without duplicates.');
     const channels = input.channelIds.map(id => studio.store.data.channels.find(c => c.id === id));
-    if (channels.some(c => !c || !c.secret)) fail('Configure every destination and stream key first.');
+    if (channels.some(c => !c || (!c.secret && !studio.automaticDestination(c)))) fail('Configure every destination and stream key first.');
     if (channels.some(c => studio.busyChannel(c.id))) fail('A selected destination is already in use.', 409);
     const limit = operationSettings(studio.store.data.settings).maxConcurrent;
     if (limit && [...studio.jobs.values()].filter(j => !j.ended).length + channels.length > limit) fail(`The configured simultaneous stream limit is ${limit}.`, 409);
     // Validate all credentials and tools before reserving or starting any worker.
     const command = toolsFor(studio.store.data.settings).ffmpeg;
-    const keys = channels.map(c => studio.vault.decrypt(c.secret));
+    const keys = channels.map(c => studio.automaticDestination(c) ? null : studio.vault.decrypt(c.secret));
     const encoded = encodingArgs({...studio.store.data.settings.encoding, copy:false, aspect:input.aspect, fps:30, videoBitrate:input.quality === '1080p' ? 4500 : 2500}, input.quality, [{audio:{}}]);
     const session = {id:crypto.randomUUID(), feedId:input.feedId||null, jobs:[], sequence:0, receiving:false, lastInput:Date.now(), stopped:false};
     this.sessions.set(session.id, session);
@@ -50,18 +51,34 @@ export class LiveCapture {
       studio.jobs.set(job.id, job);
     }
     try {
-      session.jobs.forEach((job, index) => this.launch(session, job, channels[index], keys[index], command, encoded));
-    } catch {
-      this.stop(session.id, 'The live encoder could not be started.');
+      for (const [index, job] of session.jobs.entries()) {
+        if (job.ended || session.stopped || studio.closing) continue;
+        let channel=channels[index], key=keys[index];
+        if (key===null) {
+          const controller = new AbortController();
+          this.pendingDestinations.set(job.id,controller);
+          try { channel=await studio.resolveDestination(channel,controller.signal); }
+          finally { this.pendingDestinations.delete(job.id); }
+          if (job.ended || session.stopped || studio.closing) continue;
+          if (feed) studio.feeds.get(feed.id);
+          key=studio.vault.decrypt(channel.secret);
+        }
+        this.launch(session,job,channel,key,command,encoded);
+      }
+    } catch (error) {
+      this.stop(session.id, error instanceof AppError ? error.message : 'The live encoder could not be started.');
+      if (session.jobs.every(job=>job.ended)) this.sessions.delete(session.id);
+      if (error instanceof AppError) throw error;
       fail('The live encoder could not be started. Check the bundled media tools.', 500);
     }
+    if (session.jobs.every(job=>job.ended)) this.sessions.delete(session.id);
     return {id:session.id, jobs:session.jobs.map(j => studio.publicJob(j))};
   }
   launch(session, job, channel, key, command, encoded) {
     const target = `${channel.url}/${key}`;
     job.secrets = [key, channel.url, target];
     const launch=(colorFilter='')=>{
-     const args = session.feedId ? ['-hide_banner','-loglevel','warning','-nostdin','-progress','pipe:1','-stats_period','1','-probesize','1048576','-analyzeduration','1000000','-f','mpegts','-i','pipe:0','-map','0:v:0','-map','0:a:0?','-c','copy','-rw_timeout','10000000','-flvflags','no_duration_filesize','-f','flv',target] : ['-hide_banner', '-loglevel', 'warning', '-nostdin', '-progress', 'pipe:1', '-stats_period', '1', '-fflags', '+genpts', '-probesize', '1048576', '-analyzeduration', '1000000', '-f', 'webm', '-i', 'pipe:0'];
+     const args = session.feedId ? ['-hide_banner','-loglevel','warning','-nostdin','-progress','pipe:1','-stats_period','1','-probesize','1048576','-analyzeduration','1000000','-f','mpegts','-i','pipe:0','-map','0:v:0','-map','0:a:0?','-c','copy','-bsf:a','aac_adtstoasc','-rw_timeout','10000000','-flvflags','no_duration_filesize','-f','flv',target] : ['-hide_banner', '-loglevel', 'warning', '-nostdin', '-progress', 'pipe:1', '-stats_period', '1', '-fflags', '+genpts', '-probesize', '1048576', '-analyzeduration', '1000000', '-f', 'webm', '-i', 'pipe:0'];
      if(!session.feedId){const encoding=[...encoded.args],vf=encoding.indexOf('-vf');if(colorFilter){if(vf>=0)encoding[vf+1]=colorFilter+','+encoding[vf+1];else encoding.push('-vf',colorFilter);}appendProgramOutput(args,encoding,job.quality,encoded.profile.aspect);args.push('-rw_timeout','10000000','-flvflags','no_duration_filesize','-f','flv',target);}
      return this.studio.spawnProcess(command, args, {shell:false, windowsHide:true, stdio:['pipe','pipe','pipe']});
     };
@@ -94,8 +111,13 @@ export class LiveCapture {
       if (job.ended) return;
       const stopped = job.status === 'stopping';
       let error = job.captureError || (!stopped ? stderr.slice(-2500) || 'The live destination disconnected.' : '');
-      for (const secret of [...job.secrets].sort((a,b) => b.length-a.length)) if (secret) error = error.split(secret).join('[hidden]');
-      error = error.replace(/rtmps?:\/\/\S+/gi, '[destination hidden]');
+      if (/stopped accepting live (capture|video)|could not keep up/.test(job.captureError || '') && stderr.trim()) {
+        if (/connection refused|cannot open connection|failed to connect|timed out|network is unreachable|name resolution/i.test(stderr)) error='Falhou a ligação ao servidor de transmissão. Verifique o servidor e a ligação à Internet.';
+        else if (/auth|denied|forbidden|badname|invalid stream key|not permitted/i.test(stderr)) error='O destino recusou a publicação. Verifique a autorização da Página ou a chave desta emissão.';
+        else if (/aac|codec|bitstream|muxer|invalid data/i.test(stderr)) error='O motor de vídeo não conseguiu enviar o formato de áudio ou vídeo ao destino.';
+        else error='O destino fechou a ligação. Verifique no painel do produtor se a emissão ainda aceita sinal.';
+      }
+      error = safeEncoderError(error, job.secrets, '[hidden]', '[destination hidden]');
       this.studio.finish(job, error ? 'error' : stopped ? 'stopped' : 'completed', error);
       if (session.jobs.every(j => j.ended)) this.sessions.delete(session.id);
     });
@@ -147,6 +169,7 @@ export class LiveCapture {
   stopJob(job, error = '') {
     if (job.ended || job.status === 'stopping') return;
     job.status = 'stopping';
+    this.pendingDestinations.get(job.id)?.abort();
     this.subscriptions.get(job.id)?.();this.subscriptions.delete(job.id);
     if (error) job.captureError = error;
     if (!job.child) return this.studio.finish(job, error ? 'error' : 'stopped', error);

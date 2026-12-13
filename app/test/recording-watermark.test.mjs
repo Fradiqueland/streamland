@@ -77,7 +77,7 @@ test('live studio recording and live destination both retain the smaller waterma
  const feeds=new CaptureFeeds(studio,{clock:false}),live=new LiveCapture(studio,{clock:false}),config={confirmed:true,source:'screen',quality:'720p',aspect:'16:9'},feed=feeds.create(config);
  const {id}=recordings.start({confirmed:true,feedId:feed.id}),spawn=studio.spawnProcess;
  studio.spawnProcess=(command,args,options)=>spawn(command,args.includes('-rw_timeout')?[...args.slice(0,args.indexOf('-rw_timeout')),'-f','flv','-y',liveFile]:args,options);
- const channelId=studio.saveChannel({name:'Local branding check',url:'rtmp://127.0.0.1:9/live',key:'test'}),session=live.start({...config,feedId:feed.id,mimeType:'video/webm;codecs=vp8,opus',channelIds:[channelId]});
+ const channelId=studio.saveChannel({name:'Local branding check',url:'rtmp://127.0.0.1:9/live',key:'test'}),session=await live.start({...config,feedId:feed.id,mimeType:'video/webm;codecs=vp8,opus',channelIds:[channelId]});
  const request=Readable.from([fs.readFileSync(source)]);request.headers={'content-type':'video/webm'};await feeds.ingest(feed.id,'0',request);await feeds.stop(feed.id);
  await Promise.all(session.jobs.map(job=>studio.jobs.get(job.id).completion));await recordings.finish(id);
  assert.equal(studio.jobs.get(session.jobs[0].id).status,'stopped');
@@ -101,7 +101,7 @@ for(const codec of ['vp8','vp9'])for(const range of ['pc','tv'])for(const mode o
   // destination into this test's local file instead of opening a broadcast.
   studio.spawnProcess=(command,args,options)=>spawn(command,[...args.slice(0,args.indexOf('-rw_timeout')),'-f','flv','-y',file],options);
   live=new LiveCapture(studio,{clock:false});const channelId=studio.saveChannel({name:'Local color test',url:'rtmp://127.0.0.1:9/live',key:'test'});
-  session=live.start({confirmed:true,source:'screen',quality:'720p',aspect:'16:9',mimeType:`video/webm;codecs=${codec},opus`,channelIds:[channelId]});
+  session=await live.start({confirmed:true,source:'screen',quality:'720p',aspect:'16:9',mimeType:`video/webm;codecs=${codec},opus`,channelIds:[channelId]});
  }else id=recordings.start({confirmed:true,kind:'video',format:'mp4',...(feed?{feedId:feed.id}:{})}).id;
  const data=fs.readFileSync(source),chunks=[data.subarray(0,3),data.subarray(3,17),data.subarray(17)];
  for(let sequence=0;sequence<chunks.length;sequence++){const request=Readable.from([chunks[sequence]]);request.headers={'content-type':'video/webm'};if(live)await live.ingest(session.id,String(sequence),request);else if(feed)await feeds.ingest(feed.id,String(sequence),request);else await recordings.ingest(id,String(sequence),request);}

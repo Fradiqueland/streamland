@@ -5,9 +5,9 @@ import {ChatAuth} from './chat-auth.mjs';
 const supported=['YouTube','Twitch'];
 export class UnifiedChat {
  constructor(studio,options={}){
-  this.studio=studio;this.auth=new ChatAuth(studio,{...options,onSessionEnd:provider=>{for(const c of this.connections.values())if(c.platform===provider)this.disconnect(c.id);}});this.connections=new Map();this.messages=[];this.seen=new Set();this.sends=new Map();this.socketFactory=options.socketFactory||((url)=>new WebSocket(url));this.closed=false;
+  this.studio=studio;this.auth=new ChatAuth(studio,{...options,onSessionEnd:provider=>this.disconnectProviderChats(provider)});this.connections=new Map();this.lookups=new Map();this.messages=[];this.seen=new Set();this.sends=new Map();this.socketFactory=options.socketFactory||((url)=>new WebSocket(url));this.closed=false;
  }
- state(){return {accounts:this.auth.state(),connections:[...this.connections.values()].map(({socket,sockets,timer,seen,...c})=>c),messages:this.messages,capabilities:this.studio.store.data.channels.map(c=>({channelId:c.id,platform:c.platform,supported:supported.includes(c.platform)}))};}
+ state(){return {accounts:this.auth.state(),connections:[...this.connections.values(),...[...this.lookups.values()].filter(c=>!this.connections.has(c.id))].map(({socket,sockets,timer,seen,...c})=>c),messages:this.messages,capabilities:this.studio.store.data.channels.map(c=>({channelId:c.id,platform:c.platform,supported:supported.includes(c.platform)}))};}
  add(connection,item){
   if(this.closed||this.connections.get(connection.id)!==connection||connection.status==='disconnected')return;
   if(typeof item.remoteId!=='string'||!item.remoteId||item.remoteId.length>1000)return;
@@ -32,35 +32,49 @@ export class UnifiedChat {
   const channel=this.studio.store.data.channels.find(c=>c.id===input.channelId);
   if(!channel||!supported.includes(channel.platform))throw new AppError('Integrated chat is currently available for YouTube and Twitch. Use the platform producer panel for this destination.');
   if(input.confirmed!==true)throw new AppError('Confirm the account and chat destination.');
-  this.disconnect(channel.id);
-  for(const message of this.messages)if(message.connectionId===channel.id)this.seen.delete(message.connectionId+':'+message.remoteId);
-  this.messages=this.messages.filter(message=>message.connectionId!==channel.id);
   const connection={id:channel.id,channelId:channel.id,name:channel.name,platform:channel.platform,status:'connecting',error:'',resource:String(input.resource||'').trim(),lastMessage:null};
-  this.connections.set(connection.id,connection);
+  this.lookups.set(channel.id,connection);
   const authorizationVersion=this.auth.versions[channel.platform];
-  const validateConnection=()=>{if(this.closed||this.connections.get(connection.id)!==connection||this.auth.versions[channel.platform]!==authorizationVersion)throw new AppError('The chat connection or account authorization was cancelled or changed.',409);};
+  let installed=false;
+  const validateConnection=()=>{
+   const current=installed?this.connections:this.lookups;
+   if(this.closed||current.get(channel.id)!==connection||this.auth.versions[channel.platform]!==authorizationVersion)throw new AppError('The chat connection or account authorization was cancelled or changed.',409);
+  };
   try{
    if(channel.platform==='YouTube'){
     let videoId=connection.resource;
     if(!/^[\w-]{11}$/.test(videoId)){
      let url;try{url=new URL(videoId);}catch{}
-     if(url?.protocol==='https:'&&!url.username&&!url.password&&!url.port){if(['youtube.com','www.youtube.com'].includes(url.hostname))videoId=url.pathname==='/watch'?url.searchParams.get('v'): /^\/(?:live|embed)\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];else if(url.hostname==='youtu.be')videoId=url.pathname.slice(1);}
+     if(url?.protocol==='https:'&&!url.username&&!url.password&&!url.port){if(['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname))videoId=url.pathname==='/watch'?url.searchParams.get('v'): /^\/(?:live|embed)\/([\w-]{11})\/?$/.exec(url.pathname)?.[1];else if(url.hostname==='youtu.be')videoId=url.pathname.slice(1);}
     }
     if(!/^[\w-]{11}$/.test(videoId))throw new AppError('Enter the YouTube live video URL or its 11-character video ID.');
     const result=await this.api('YouTube','videos?part=liveStreamingDetails&id='+videoId,{validate:validateConnection});validateConnection();
     connection.chatId=result.items?.[0]?.liveStreamingDetails?.activeLiveChatId;
     if(!connection.chatId)throw new AppError('This YouTube video does not have an active live chat.');
-    await this.pollYouTube(connection);
-    validateConnection();if(connection.status!=='connected')throw new AppError(connection.error||'This YouTube live chat has ended.',502);
    }else{
     const login=connection.resource.replace(/^https:\/\/(?:www\.)?twitch\.tv\//,'').replace(/\/$/,'').toLowerCase();
     if(!/^[a-z0-9_]{3,25}$/.test(login))throw new AppError('Enter the Twitch channel name or channel URL.');
     const result=await this.api('Twitch','users?login='+encodeURIComponent(login),{validate:validateConnection});validateConnection();
     connection.broadcasterId=result.data?.[0]?.id;if(!connection.broadcasterId)throw new AppError('Twitch channel was not found.');
-    this.openTwitch(connection);
    }
+   // Keep the open room and its history until the new destination has been found.
+   this.disconnect(channel.id,{clearMessages:true});
+   this.connections.set(channel.id,connection);installed=true;
+   if(channel.platform==='YouTube'){
+    await this.pollYouTube(connection);
+    validateConnection();if(connection.status!=='connected')throw new AppError(connection.error||'This YouTube live chat has ended.',502);
+   }else this.openTwitch(connection);
    validateConnection();return this.state();
-  }catch(error){if(this.connections.get(connection.id)===connection){clearTimeout(connection.timer);this.closeTwitch(connection);connection.status='error';connection.error=error instanceof AppError?error.message:'Chat connection failed.';}throw error;}
+  }catch(error){
+   const active=this.connections.get(channel.id);
+   if(!this.closed&&(active===connection||(this.lookups.get(channel.id)===connection&&(!active||active.status==='error')))){
+    clearTimeout(connection.timer);this.closeTwitch(connection);connection.status='error';
+    connection.error=error instanceof AppError?error.message:'Chat connection failed.';
+    this.connections.set(channel.id,connection);
+   }
+   throw error;
+  }
+  finally{if(this.lookups.get(channel.id)===connection)this.lookups.delete(channel.id);}
  }
  async pollYouTube(c){
   if(this.closed||this.connections.get(c.id)!==c||c.status==='disconnected')return;
@@ -141,8 +155,12 @@ export class UnifiedChat {
   this.sends.set(input.requestId,{fingerprint,task});while(this.sends.size>100)this.sends.delete(this.sends.keys().next().value);
   return task;
  }
- disconnect(id,{clearMessages=false}={}){const c=this.connections.get(id);if(c){c.status='disconnected';clearTimeout(c.timer);this.connections.delete(id);this.closeTwitch(c);}if(clearMessages){for(const message of this.messages)if(message.connectionId===id)this.seen.delete(message.connectionId+':'+message.remoteId);this.messages=this.messages.filter(message=>message.connectionId!==id);}}
- syncChannel(id){const c=this.connections.get(id),channel=this.studio.store.data.channels.find(item=>item.id===id);if(!channel||c&&c.platform!==channel.platform||this.messages.some(message=>message.connectionId===id&&message.platform!==channel.platform)){this.disconnect(id,{clearMessages:true});return;}if(c)c.name=channel.name;for(const message of this.messages)if(message.connectionId===id)message.channelName=channel.name;}
- disconnectAccount(provider){for(const c of this.connections.values())if(c.platform===provider)this.disconnect(c.id);this.auth.disconnect(provider);}
- async shutdown(){this.closed=true;for(const id of this.connections.keys())this.disconnect(id);await this.auth.shutdown();await Promise.allSettled([...this.sends.values()].map(s=>s.task));this.messages=[];this.seen.clear();}
+ disconnect(id,{clearMessages=false}={}){this.lookups.delete(id);const c=this.connections.get(id);if(c){c.status='disconnected';clearTimeout(c.timer);this.connections.delete(id);this.closeTwitch(c);}if(clearMessages){for(const message of this.messages)if(message.connectionId===id)this.seen.delete(message.connectionId+':'+message.remoteId);this.messages=this.messages.filter(message=>message.connectionId!==id);}}
+ syncChannel(id){const c=this.connections.get(id),channel=this.studio.store.data.channels.find(item=>item.id===id);if(this.lookups.has(id)&&this.lookups.get(id).platform!==channel?.platform)this.lookups.delete(id);if(!channel||c&&c.platform!==channel.platform||this.messages.some(message=>message.connectionId===id&&message.platform!==channel.platform)){this.disconnect(id,{clearMessages:true});return;}if(c)c.name=channel.name;for(const message of this.messages)if(message.connectionId===id)message.channelName=channel.name;}
+ disconnectProviderChats(provider){
+  for(const pending of this.lookups.values())if(pending.platform===provider)this.lookups.delete(pending.id);
+  for(const c of this.connections.values())if(c.platform===provider)this.disconnect(c.id);
+ }
+ disconnectAccount(provider){this.disconnectProviderChats(provider);this.auth.disconnect(provider);}
+ async shutdown(){this.closed=true;this.lookups.clear();for(const id of this.connections.keys())this.disconnect(id);await this.auth.shutdown();await Promise.allSettled([...this.sends.values()].map(s=>s.task));this.messages=[];this.seen.clear();}
 }

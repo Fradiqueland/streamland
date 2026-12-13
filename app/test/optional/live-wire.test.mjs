@@ -27,7 +27,7 @@ test('native WebM capture reaches two RTMP loopback receivers as H.264/AAC', {ti
   receivers.push({child,output,done});studio.saveChannel({name:`Destination ${i}`,url,key});
  }
  await delay(700);
- const session=live.start({channelIds:store.data.channels.map(c=>c.id),confirmed:true,source:'camera',quality:'720p',aspect:'16:9',mimeType:'video/webm;codecs=vp8,opus'});
+ const session=await live.start({channelIds:store.data.channels.map(c=>c.id),confirmed:true,source:'camera',quality:'720p',aspect:'16:9',mimeType:'video/webm;codecs=vp8,opus'});
  const bytes=fs.readFileSync(file);let sequence=0;
  for(let offset=0;offset<bytes.length;offset+=30000){const req=Readable.from([bytes.subarray(offset,offset+30000)]);req.headers={'content-type':'video/webm'};await live.ingest(session.id,String(sequence++),req);}
  await delay(1000);live.stop(session.id);
@@ -49,7 +49,7 @@ test('one capture encoder feeds simultaneous RTMP destinations and independent l
  const master=feeds.active.get(feed.id);master.child.stderr.on('data',d=>{diagnostics.masterError=(diagnostics.masterError+d).slice(-5000);});master.child.stdout.on('data',d=>{diagnostics.encodedBytes+=d.length;diagnostics.lastOutputAt=Date.now();fs.appendFileSync(path.join(root,'master.ts'),d);});
  const first=Readable.from([bytes.subarray(0,half)]);first.headers={'content-type':'video/webm'};await feeds.ingest(feed.id,'0',first);const firstOutputDeadline=Date.now()+10000;while(!diagnostics.encodedBytes||Date.now()-diagnostics.lastOutputAt<250){if(Date.now()>firstOutputDeadline)throw Error('Shared encoder did not drain its first upload.');await delay(20);}
  diagnostics.joinBytes=diagnostics.encodedBytes;
- const session=live.start({...config,feedId:feed.id,mimeType:'video/webm;codecs=vp8,opus',channelIds:store.data.channels.map(c=>c.id)});
+ const session=await live.start({...config,feedId:feed.id,mimeType:'video/webm;codecs=vp8,opus',channelIds:store.data.channels.map(c=>c.id)});
  for(const j of session.jobs){const info={progress:'',error:''};diagnostics.workers.push(info);const child=studio.jobs.get(j.id).child;child.stdout.on('data',d=>{info.progress=(info.progress+d).slice(-3000);});child.stderr.on('data',d=>{info.error=(info.error+d).slice(-4000);});}
  const req=Readable.from([bytes.subarray(half)]);req.headers={'content-type':'video/webm'};await feeds.ingest(feed.id,'1',req);
  const start=Date.now();while([...studio.jobs.values()].some(j=>j.status!=='running'||j.elapsed<=0)){if(Date.now()-start>10000)throw Error('Shared capture did not produce live frames: '+JSON.stringify({jobs:studio.state().jobs,diagnostics}));await delay(100);}

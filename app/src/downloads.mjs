@@ -1,5 +1,5 @@
 import {sameLocalFile} from './media-paths.mjs';
-import {downloaderEnvironment} from './tool-paths.mjs';
+import {downloaderEnvironment,youtubeFailure} from './tool-paths.mjs';
 import {StringDecoder} from 'node:string_decoder';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,6 +58,27 @@ export class Downloads {
       if(download&&media&&!media.source){download.mediaId=mediaId;media.downloadUrl=download.url;}
     });}catch(error){const op=this.active.get(id);if(op)this.persistenceFailure(id,op);throw error;}
   }
+  async prepareLibraryCopy(url) {
+    // Reuse completed files, including downloads started from Tools.
+    let entry;
+    while (!this.closing) {
+      entry = this.store.data.downloads.find(d=>d.url===url && d.status==='completed' && d.path && fs.existsSync(d.path));
+      if (entry) break;
+      entry = this.store.data.downloads.find(d=>d.url===url && this.active.has(d.id));
+      if (!entry && this.active.size >= 2) {
+        await Promise.race([...this.active.values()].map(op=>op.done));
+        continue;
+      }
+      entry ||= this.start({url,addToLibrary:false});
+      await this.active.get(entry.id)?.done;
+      entry = this.store.data.downloads.find(d=>d.id===entry.id);
+      if (entry?.status !== 'completed') throw new AppError(entry?.error || 'O download foi interrompido.');
+      break;
+    }
+    if (this.closing) throw new AppError('A aplicação está a encerrar.');
+    const metadata = await probe(entry.path, toolsFor(this.store.data.settings).ffprobe);
+    return {...metadata,title:entry.title,thumbnail:false};
+  }
   start(input) {
     if (this.closing) throw new AppError('A aplicação está a encerrar.', 409);
     const url = videoUrl(input.url);
@@ -90,7 +111,7 @@ export class Downloads {
       }
     };
     child.stdout.on('data',chunk=>{if(op.persistenceError)return;try{consume(decoder.write(chunk));}catch{this.persistenceFailure(id,op);}});
-    child.stderr.on('data', () => {}); // Remote messages can contain signed URLs; never persist them.
+    child.stderr.on('data',chunk=>{op.lastError=(op.lastError||'').concat(chunk.toString()).slice(-3000);}); // Remote messages can contain signed URLs; never persist them.
     child.on('error', () => { processError = true; });
     child.on('close', code => { try{if(!op.persistenceError){consume(decoder.end());if(buffer)consume('\n');}}catch{this.persistenceFailure(id,op);}this.finalize(id,op,code,processError).catch(() => this.complete(id,op,'error','Não foi possível concluir a importação do vídeo.')); });
     return entry;
@@ -101,7 +122,7 @@ export class Downloads {
     op.child = null;
     if(op.persistenceError)return this.complete(id,op,'error','');
     if (op.cancelled || this.closing) return this.complete(id,op,'cancelled','');
-    if (code !== 0 || processError || op.timeout) return this.complete(id,op,'error',processError ? 'yt-dlp indisponível. Extraia a aplicação completa ou reveja o caminho nas Definições.' : op.timeout ? 'O download excedeu seis horas.' : 'O download falhou. Verifique a ligação, a disponibilidade do vídeo e a versão do yt-dlp.');
+    if (code !== 0 || processError || op.timeout) return this.complete(id,op,'error',processError ? 'yt-dlp indisponível. Extraia a aplicação completa ou reveja o caminho nas Definições.' : op.timeout ? 'O download excedeu seis horas.' : youtubeFailure(op.lastError||''));
     clearTimeout(op.timer);this.update(id,{status:'validating'});
     const output = path.join(op.directory,'video.mp4');
     if (!fs.existsSync(output)) return this.complete(id,op,'error','O download não produziu um vídeo MP4.');
@@ -144,7 +165,8 @@ export class Downloads {
   file(id,thumbnail=false){
     const d=this.store.data.downloads.find(d=>d.id===id);if(!d||d.status!=='completed'||!d.path)throw new AppError('Download indisponível.',404);
     const directory=path.resolve(this.store.directory,'downloads',id),base=path.resolve(this.store.directory,'downloads')+path.sep;
-    if(!directory.startsWith(base)||path.resolve(d.path)!==path.join(directory,'video.mp4'))throw new AppError('Ficheiro de download inválido.',400);
+    const linked = d.linkedVideo === true && path.isAbsolute(d.path) && /\.(mp4|mkv|mov|webm|avi|m4v|ts)$/i.test(d.path);
+    if(!directory.startsWith(base)||(!linked&&path.resolve(d.path)!==path.join(directory,'video.mp4')))throw new AppError('Ficheiro de download inválido.',400);
     return thumbnail?path.join(directory,'thumb.jpg'):d.path;
   }
   remove(id) { if(this.importing?.has(id))throw new AppError('Aguarde a importação terminar.',409);if(this.active.has(id))throw new AppError('Cancele o download antes de o retirar da lista.',409);if(!this.store.data.downloads.some(d=>d.id===id))throw new AppError('Download não encontrado.',404);this.store.update(s=>{s.downloads=s.downloads.filter(d=>d.id!==id);}); }

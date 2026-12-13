@@ -1,0 +1,53 @@
+{
+  "version": "0.7.3",
+  "assets": [
+    {
+      "platform": "darwin",
+      "arch": "x64",
+      "file": "macospkg_0.7.3_darwin_amd64.tar.gz",
+      "url": "https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.7.3/macospkg_0.7.3_darwin_amd64.tar.gz",
+      "bytes": 4858904,
+      "sha256": "60fbfd3293e74a44bf9dd3ce42b60f33bc0367c2cdf597f5697f36a95eb50b43"
+    },
+    {
+      "platform": "darwin",
+      "arch": "arm64",
+      "file": "macospkg_0.7.3_darwin_arm64.tar.gz",
+      "url": "https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.7.3/macospkg_0.7.3_darwin_arm64.tar.gz",
+      "bytes": 4473205,
+      "sha256": "caf266f70f700afe70d5befa8ca1c5037559f10b8cd3c5c4d04b3802ddcc9b3a"
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "macospkg_0.7.3_linux_amd64.tar.gz",
+      "url": "https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.7.3/macospkg_0.7.3_linux_amd64.tar.gz",
+      "bytes": 4769597,
+      "sha256": "23bcf8fafa3e6041e50cc3a96952d252dc65b721bc6d59faa5de9a9c77c91031"
+    },
+    {
+      "platform": "linux",
+      "arch": "arm64",
+      "file": "macospkg_0.7.3_linux_arm64.tar.gz",
+      "url": "https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.7.3/macospkg_0.7.3_linux_arm64.tar.gz",
+      "bytes": 4301679,
+      "sha256": "7d1b19eab42c14c8cc99df60f80ea9313ca1b5b8e0f9d88785895ebf1357807f"
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "file": "macospkg_0.7.3_windows_amd64.zip",
+      "url": "https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.7.3/macospkg_0.7.3_windows_amd64.zip",
+      "bytes": 4922690,
+      "sha256": "46a40db8f91302b002746340ed29f79cb1b4ea189faaf1ad61c7b7a785cea249"
+    },
+    {
+      "platform": "win32",
+      "arch": "arm64",
+      "file": "macospkg_0.7.3_windows_arm64.zip",
+      "url": "https://github.com/deploymenttheory/go-macos-pkg/releases/download/v0.7.3/macospkg_0.7.3_windows_arm64.zip",
+      "bytes": 4389519,
+      "sha256": "a795585e9605689323a55fccab5fcd6c698992e3cc1c88324b0d43438acb4ca5"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-import {language} from './i18n.js';
-const text=(en,pt)=>language()==='pt-PT'?pt:en;
+import {localized as text,tr} from './i18n.js';
+import {googleSetupFields,saveGoogleDesktopFile} from './youtube-oauth.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class ChatPanel {
  constructor({api,toast,onFeature}){Object.assign(this,{api,toast,onFeature});this.replyTo=null;this.selected=null;this.pendingOperations=0;this.snapshot={accounts:{},connections:[],messages:[]};}
@@ -17,23 +17,33 @@ export class ChatPanel {
    this.element.addEventListener('submit',event=>{event.preventDefault();void this.submit(event.target);});
    this.element.addEventListener('click',event=>{const b=event.target.closest('button[data-chat]');if(b&&!b.disabled)void this.action(b);});
    this.element.addEventListener('change',event=>{
+    if(event.target.matches('[data-google-credentials]'))void this.importGoogleSettings(event.target);
     if(event.target.dataset.chat==='filter')this.renderMessages();
     if(event.target.name==='connectionId'){this.replyTo=null;if(event.target.value)this.destinationLost=false;this.updateComposer();}
    });
   }
-  if(this.element.parentNode!==container)container.appendChild(this.element);
+  if(this.element.parentNode!==container){
+   const level=container.id==='content'?'h1':'h2';
+   const heading=this.element.firstElementChild;
+   if(heading&&heading.localName!==level){
+    const replacement=document.createElement(level);
+    replacement.textContent=heading.textContent;
+    heading.replaceWith(replacement);
+   }
+   container.appendChild(this.element);
+  }
   this.update(state,channels);
  }
- update(state,channels=this.channels||[]){
+ update(state,channels=this.channels||[],refreshAccounts=false){
   if(!this.element)return;this.channels=channels;this.snapshot=state||{accounts:{},connections:[],messages:[]};
   const accountSignature=JSON.stringify(this.snapshot.accounts);
   // Keep application credential forms intact while the operator edits them.
-  if(this.accountSignature!==accountSignature&&!this.element.querySelector('.chat-accounts')?.contains(document.activeElement)){
+  if(this.accountSignature!==accountSignature && (refreshAccounts||!document.activeElement?.closest?.('.chat-provider-setup'))){
    const retained=[...(this.element.querySelectorAll?.('.chat-provider-setup')||[])].filter(form=>this.busyForms?.has(form)||this.changedSetup(form)).map(form=>({form,open:form.closest('details').open}));
    this.accountSignature=accountSignature;
    this.element.querySelector('.chat-accounts').innerHTML=['YouTube','Twitch'].map(provider=>{
     const a=this.snapshot.accounts[provider]||{};
-    return `<section class="chat-account"><h3>${provider}</h3><p>${a.authorized?esc(a.name)+' — '+text('Authorized','Autorizado'):text('Account not connected','Conta por ligar')}</p>${a.pending?`<p>${a.pending.code?'<strong>'+esc(a.pending.code)+'</strong> ':''}<a href="${esc(a.pending.url)}" target="_blank" rel="noopener noreferrer">${text('Complete authorization','Concluir autorização')}</a></p>`:''}<div class="actions"><button type="button" class="secondary small" data-chat="authorize" data-provider="${provider}" ${a.configured?'':'disabled'}>${text('Sign in','Iniciar sessão')}</button>${a.authorized?`<button type="button" class="secondary small" data-chat="disconnect-account" data-provider="${provider}">${text('Disconnect account','Desligar conta')}</button>`:''}</div><details><summary>${text('OAuth application setup','Configuração da aplicação OAuth')}</summary><form class="chat-provider-setup" data-provider="${provider}"><label>Client ID<input name="clientId" value="${esc(a.clientId||'')}" autocomplete="off" required></label>${provider==='YouTube'?`<label>Client secret<input name="clientSecret" type="password" autocomplete="new-password" placeholder="${a.hasClientSecret?text('Saved — leave blank to retain','Guardado — deixe vazio para manter'):''}"></label>`:''}<p class="form-hint">${provider==='YouTube'?text('Requires a registered Google Desktop OAuth application with the YouTube Data API enabled.','Requer uma aplicação OAuth Google para computador, com a YouTube Data API ativa.'):text('Requires a registered Twitch public OAuth application. No client secret is needed.','Requer uma aplicação OAuth pública registada na Twitch. Não necessita de client secret.')} ${text('Stream keys do not grant chat access.','As chaves de transmissão não dão acesso ao chat.')}</p><button class="secondary small">${text('Save application settings','Guardar configuração')}</button></form></details></section>`;
+    return `<section class="chat-account"><h3>${provider}</h3><p>${a.authorized?esc(a.name)+' — '+text('Authorized','Autorizado'):text('Account not connected','Conta por ligar')}</p>${a.authorizationError?`<p role="status">${esc(tr(a.authorizationError))}</p>`:''}${a.pending?`<p>${a.pending.code?'<strong>'+esc(a.pending.code)+'</strong> ':''}<a href="${esc(a.pending.url)}" target="_blank" rel="noopener noreferrer">${text('Complete authorization','Concluir autorização')}</a></p>`:''}<div class="actions"><button type="button" class="secondary small" data-chat="authorize" data-provider="${provider}" ${a.configured?'':'disabled'}>${text('Sign in','Iniciar sessão')}</button>${a.authorized?`<button type="button" class="secondary small" data-chat="disconnect-account" data-provider="${provider}">${text('Disconnect account','Desligar conta')}</button>`:''}</div><details><summary>${text('OAuth application setup','Configuração da aplicação OAuth')}</summary><form class="chat-provider-setup" data-provider="${provider}">${provider==='YouTube'?googleSetupFields(a):`<label>Client ID<input name="clientId" value="${esc(a.clientId||'')}" autocomplete="off" required></label>`}<p class="form-hint">${provider==='YouTube'?text('Requires a registered Google Desktop OAuth application with the YouTube Data API enabled.','Requer uma aplicação OAuth Google para computador, com a YouTube Data API ativa.'):text('Requires a registered Twitch public OAuth application. No client secret is needed.','Requer uma aplicação OAuth pública registada na Twitch. Não necessita de client secret.')} ${text('Stream keys do not grant chat access.','As chaves de transmissão não dão acesso ao chat.')}</p><button class="secondary small">${text('Save application settings','Guardar configuração')}</button></form></details></section>`;
    }).join('');
    for(const {form,open} of retained){const replacement=this.element.querySelector(`.chat-provider-setup[data-provider="${form.dataset.provider}"]`);if(replacement){replacement.closest('details').open=open;replacement.replaceWith(form);}}
   }
@@ -67,6 +77,24 @@ export class ChatPanel {
   log.innerHTML=items.map(m=>`<article class="chat-message ${m.own?'chat-own':''}"><small>${esc(m.platform)} · ${esc(m.channelName)}</small><p><strong>${esc(m.author)}</strong>: ${esc(m.text)}</p><div class="actions"><button type="button" class="secondary small" data-chat="reply" data-id="${esc(m.id)}" ${this.sending||!ready.has(m.connectionId)?'disabled':''}>${text('Reply','Responder')}</button><button type="button" class="secondary small" data-chat="feature" data-id="${esc(m.id)}">${text('Show on stream','Mostrar no vídeo')}</button></div></article>`).join('')||`<p>${text('Connect an account and an active platform chat to receive messages.','Ligue uma conta e um chat ativo para receber mensagens.')}</p>`;
   if(atBottom)log.scrollTop=log.scrollHeight;
  }
+ async importGoogleSettings(input){
+  const form=input.closest('.chat-provider-setup');
+  if(!input.files?.length||!form||this.busyForms?.has(form))return;
+  this.busyForms ||= new WeakSet();this.busyForms.add(form);this.pendingOperations++;
+  const controls=[...form.elements].map(el=>[el,el.disabled]);
+  for(const [el] of controls)el.disabled=true;
+  try{
+   const saved=await saveGoogleDesktopFile(input,this.api);
+   if(saved){
+    const clientId=form.elements.namedItem('clientId'),secret=form.elements.namedItem('clientSecret');
+    clientId.value=saved.clientId;clientId.defaultValue=saved.clientId;secret.value='';
+    secret.placeholder=tr('Guardado — deixe vazio para manter');
+    this.toast(text('Application settings saved. You can sign in now.','Configuração guardada. Já pode iniciar sessão.'));
+    this.update(await this.api('/api/chat'),this.channels,true);
+   }
+  }catch(error){this.toast(tr(error.message),true);}
+  finally{this.busyForms.delete(form);this.pendingOperations--;for(const [el,disabled] of controls)el.disabled=disabled;}
+ }
  async submit(form){
   this.busyForms ||= new WeakSet();if(this.sending||this.busyForms.has(form))return;this.busyForms.add(form);const data=new FormData(form),button=form.querySelector('button'),controls=[...(form.elements||[])].map(el=>[el,el.disabled]);button.disabled=true;for(const [el]of controls)el.disabled=true;this.pendingOperations++;
   try{
@@ -83,7 +111,7 @@ export class ChatPanel {
     this.sending=true;this.updateComposer();
     await this.api('/api/chat/send',{connectionId:data.get('connectionId'),text:data.get('text'),replyTo:this.replyTo,confirmed:true,requestId:crypto.randomUUID()});form.querySelector('textarea').value='';this.replyTo=null;this.toast(text('Reply confirmed by the platform.','Resposta confirmada pela plataforma.'));
    }
-   this.update(await this.api('/api/chat'));
+   this.update(await this.api('/api/chat'),this.channels,true);
   }catch(error){this.toast(error.message,true);}
   finally{this.busyForms.delete(form);this.pendingOperations--;if(form.classList.contains('chat-compose'))this.sending=false;for(const [el,disabled]of controls)el.disabled=disabled;button.disabled=false;this.updateComposer();}
  }
@@ -97,7 +125,7 @@ export class ChatPanel {
    if(action==='cancel-reply'){this.replyTo=null;this.updateComposer();}
    if(action==='feature')this.onFeature(this.snapshot.messages.find(m=>m.id===button.dataset.id));
    if(action==='hide-featured')this.onFeature(null);
-   if(['authorize','disconnect-account','disconnect-chat'].includes(action))this.update(await this.api('/api/chat'));
+   if(['authorize','disconnect-account','disconnect-chat'].includes(action))this.update(await this.api('/api/chat'),this.channels,true);
   }catch(error){this.toast(error.message,true);}finally{this.pendingOperations--;button.disabled=false;if(['reply','cancel-reply'].includes(action))this.updateComposer();}
  }
 }

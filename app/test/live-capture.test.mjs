@@ -33,7 +33,7 @@ function fixture(t){
  const parent=path.resolve('.tmp');fs.mkdirSync(parent,{recursive:true});const root=fs.mkdtempSync(path.join(parent,'live-test-'));
  const store=new Store(root),vault=new Vault(root,{portable:true}),fake=fakeWorkers(),studio=new Studio(store,vault,{spawnProcess:fake.spawnProcess});
  const live=new LiveCapture(studio,{clock:false});
- const start=live.start.bind(live);live.start=input=>{const result=start(input);if(!input.feedId)for(const job of result.jobs)studio.jobs.get(job.id).child.stdin.write(webmHeader());return result;};
+ const start=live.start.bind(live);live.start=async input=>{const result=await start(input);if(!input.feedId)for(const job of result.jobs)studio.jobs.get(job.id).child.stdin.write(webmHeader());return result;};
  const ids=['YouTube','Facebook'].map((platform,i)=>studio.saveChannel({name:platform,platform,url:'rtmp://127.0.0.1:9/live',key:`LIVE-SECRET-${i}`}));
  t.after(async()=>{await studio.shutdown();assert.ok(root.startsWith(parent+path.sep));fs.rmSync(root,{recursive:true,force:true});});
  return {root,store,studio,live,ids,...fake};
@@ -43,12 +43,12 @@ function chunk(bytes=Buffer.from('webm-chunk')){const req=Readable.from([bytes])
 
 test('live capture reserves all destinations, isolates workers, redacts keys and preserves the project',async t=>{
  const {live,studio,store,ids,workers}=fixture(t),before=structuredClone(store.data);
- const session=live.start(input(ids));assert.equal(session.jobs.length,2);
+ const session=await live.start(input(ids));assert.equal(session.jobs.length,2);
  assert.ok(workers.every(w=>w.options.shell===false&&w.args.includes('pipe:0')&&w.args.includes('-nostdin')));
  assert.equal(studio.busyChannel(ids[0]),true);
  await live.ingest(session.id,'0',chunk());
  for(const w of workers)assert.deepEqual(Buffer.concat(w.input),Buffer.concat([webmHeader(),Buffer.from('webm-chunk')]));
- assert.throws(()=>live.start(input(ids)),/already in use/);
+ await assert.rejects(live.start(input(ids)),/already in use/);
  workers[0].stderr.write('Connection failed rtmp://127.0.0.1:9/live/LIVE-SECRET-0');workers[0].emit('close',1);
  assert.equal(studio.jobs.get(session.jobs[0].id).status,'error');
  await live.ingest(session.id,'1',chunk(Buffer.from('still-live')));
@@ -60,23 +60,23 @@ test('live capture reserves all destinations, isolates workers, redacts keys and
  assert.equal(studio.busyChannel(ids[1]),false);
  assert.equal(store.data.history.filter(h=>h.kind==='session').length,2);
 });
-test('live capture rejects missing consent, invalid sources, duplicates and stream limits before starting',t=>{
+test('live capture rejects missing consent, invalid sources, duplicates and stream limits before starting',async t=>{
  const {live,studio,ids,workers}=fixture(t);
- for(const extra of [{confirmed:false},{source:'file'},{channelIds:[ids[0],ids[0]]},{mimeType:'text/plain'},{aspect:'unknown'}])assert.throws(()=>live.start(input(ids,extra)));
+ for(const extra of [{confirmed:false},{source:'file'},{channelIds:[ids[0],ids[0]]},{mimeType:'text/plain'},{aspect:'unknown'}])await assert.rejects(live.start(input(ids,extra)));
  studio.store.update(s=>{s.settings.operations={maxConcurrent:1};});
- assert.throws(()=>live.start(input(ids)),/limit/);assert.equal(workers.length,0);
+ await assert.rejects(live.start(input(ids)),/limit/);assert.equal(workers.length,0);
  studio.store.update(s=>{s.settings.operations={maxConcurrent:6};});
  studio.jobs.set('prerecorded',{id:'prerecorded',channelId:ids[0],status:'running',ended:null});
- assert.throws(()=>live.start(input(ids)),/already in use/);studio.jobs.delete('prerecorded');
+ await assert.rejects(live.start(input(ids)),/already in use/);studio.jobs.delete('prerecorded');
 });
 
 test('deferred encoder startup failure releases every destination and removes the abandoned session',async t=>{
  const {live,studio,ids}=fixture(t);studio.spawnProcess=()=>{throw Error('spawn failed');};
- const session=live.start(input(ids));await assert.rejects(live.ingest(session.id,'0',chunk()));await Promise.all([...studio.jobs.values()].map(job=>job.completion));assert.equal(live.sessions.size,0);assert.ok([...studio.jobs.values()].every(job=>job.ended&&job.status==='error'));assert.ok(ids.every(id=>!studio.busyChannel(id)));
+ const session=await live.start(input(ids));await assert.rejects(live.ingest(session.id,'0',chunk()));await Promise.all([...studio.jobs.values()].map(job=>job.completion));assert.equal(live.sessions.size,0);assert.ok([...studio.jobs.values()].every(job=>job.ended&&job.status==='error'));assert.ok(ids.every(id=>!studio.busyChannel(id)));
 });
 
 test('an unexpected clean live-worker exit reports a disconnected destination while other outputs continue',async t=>{
- const {live,studio,ids,workers}=fixture(t),session=live.start(input(ids));workers[0].emit('close',0);
+ const {live,studio,ids,workers}=fixture(t),session=await live.start(input(ids));workers[0].emit('close',0);
  assert.equal(studio.jobs.get(session.jobs[0].id).status,'error');assert.match(studio.jobs.get(session.jobs[0].id).error,/disconnected/);assert.equal(studio.busyChannel(ids[0]),false);
  await live.ingest(session.id,'0',chunk());assert.equal(workers[1].input.length,2);assert.equal(studio.jobs.get(session.jobs[1].id).ended,null);
 });
@@ -87,7 +87,7 @@ test('an unexpected clean shared-encoder exit reports interruption to every atta
  workers[0].emit('close',0);await feed.completion;assert.equal(feeds.active.size,0);assert.equal(errors.length,2);assert.ok(errors.every(error=>/disconnected/.test(error)));
 });
 test('ordered uploads reject oversized, concurrent and out-of-order chunks; idle capture shuts down',async t=>{
- const {live,ids,studio}=fixture(t),session=live.start(input(ids));
+ const {live,ids,studio}=fixture(t),session=await live.start(input(ids));
  await assert.rejects(live.ingest(session.id,'2',chunk()),/in order/);
  const bad=chunk();bad.headers['content-length']=String(8*1024*1024+1);await assert.rejects(live.ingest(session.id,'0',bad),/too large/);
  const internal=live.sessions.get(session.id);internal.receiving=true;await assert.rejects(live.ingest(session.id,'0',chunk()),/in order/);internal.receiving=false;

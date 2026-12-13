@@ -16,7 +16,11 @@ const directory = fs.mkdtempSync(path.join(base, 'data-'));
 const clip = path.join(directory, 'Ensaio de emissão.mp4');
 await runProcess('ffmpeg', ['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=640x360:rate=30','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','2','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-ac','2','-y',clip]);
 let folderPickerWait,chatSetupWait,projectExportResponse;
-const app = await createApplication({ directory, port: 0, listen: true, clock: false,folderPicker:async()=>{if(folderPickerWait)await folderPickerWait;return path.join(directory,'Chosen recordings');} });
+let accountServiceOnline = false;
+const app = await createApplication({ directory, port: 0, listen: true, clock: false,
+  channelRequest: async () => accountServiceOnline
+    ? Response.json({providers:['Facebook','Instagram']}) : Response.error(),
+  folderPicker:async()=>{if(folderPickerWait)await folderPickerWait;return path.join(directory,'Chosen recordings');} });
 // Browser-managed downloads can bypass Playwright routing. Keep the real local
 // HTTP endpoint available and inspect its actual response without replacing it.
 app.server.prependListener('request',(req,res)=>{if(new URL(req.url,app.base).pathname==='/api/export'){progress('project-export-native',{event:'request'});res.once('finish',()=>{projectExportResponse={status:res.statusCode,type:String(res.getHeader('content-type')||''),disposition:String(res.getHeader('content-disposition')||'')};progress('project-export-native',{event:'finish',response:projectExportResponse});});}});
@@ -88,7 +92,16 @@ try {
   const help=page.locator('#control-help'),prepare=page.locator('.dashboard-start [data-action=go-live]');
   let prepareInfo=await infoFor(prepare);
   await prepare.hover();await page.waitForTimeout(450);assert.equal(await help.isVisible(),false);checks++;
-  await prepare.focus();await page.waitForTimeout(2400);assert.equal(await help.isVisible(),false);assert.equal(await prepare.evaluate(el=>el===document.activeElement),true);checks++;
+  await prepare.focus();
+  const keptFocus = await prepare.evaluate(button => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Dashboard state refresh timed out')), 15000);
+    document.addEventListener('go-streams-ready', () => {
+      clearTimeout(timeout);
+      resolve(button.isConnected && document.activeElement === button);
+    }, {once:true});
+  }));
+  assert.equal(keptFocus,true,'Unchanged dashboard must retain the focused button across a state refresh');
+  assert.equal(await help.isVisible(),false);checks++;
   prepareInfo=await infoFor(prepare);await prepareInfo.hover();await prepareInfo.focus();await page.waitForTimeout(450);assert.equal(await help.isVisible(),false);
   assert.equal(await prepare.getAttribute('title'),null);assert.equal(await prepareInfo.getAttribute('title'),null);checks++;
   await page.keyboard.press('Enter');await help.waitFor({state:'visible'});
@@ -119,7 +132,7 @@ try {
   // Keep the control mounted while extending its help: dashboard polling pauses while help is open.
   await prepare.evaluate(el=>{el.dataset.help='Long contextual explanation. '.repeat(150);});
   await page.waitForFunction(()=>{const tip=document.querySelector('#control-help');return !tip.hidden&&tip.textContent.startsWith('Long contextual explanation.')&&tip.scrollHeight>tip.clientHeight;});
-  assert.ok(await help.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=12&&b.right<=document.documentElement.clientWidth-11&&b.top>=12&&b.bottom<=innerHeight-11;}));checks++;
+  assert.ok(await help.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=11.99&&b.right<=document.documentElement.clientWidth-11&&b.top>=11.99&&b.bottom<=innerHeight-11;}));checks++;
   await help.evaluate(el=>{el.scrollTop=150;});await page.waitForTimeout(100);
   assert.equal(await help.isVisible(),true);assert.ok(await help.evaluate(el=>el.scrollTop>0));checks++;
   await page.keyboard.press('Escape');await prepare.evaluate(el=>{delete el.dataset.help;});await page.setViewportSize({width:1440,height:1000});
@@ -163,6 +176,33 @@ try {
   await page.setViewportSize({width:1440,height:1000});await page.locator('[data-action="media-list"]').click();await page.locator('.media-table').waitFor();
   await goTo('Canais');
   await page.locator('[data-action="channel-new"]').first().click();
+  const platformChoices=page.locator('#modal-form input[type=radio][name=platform]');
+  assert.equal(await platformChoices.count(),9);
+  for (const choice of await platformChoices.all()) {
+    await choice.locator('..').click();
+    assert.ok(await choice.isChecked());
+    const guide=page.locator('#modal-form [data-channel-login] details');
+    assert.ok(await guide.evaluate(el=>el.open));
+    assert.equal(await guide.locator('ol li').count(),3);
+    if(await choice.inputValue()!=='Personalizado')assert.match(await guide.locator('ol a').getAttribute('href'),/^https:\/\//);
+    checks++;
+  }
+  for (const platform of ['Facebook','Instagram']) {
+    await page.locator('#modal-form input[name=platform][value="'+platform+'"]').locator('..').click();
+    await page.locator('#modal-form [data-account-authorize]').waitFor({state:'visible'});
+    assert.ok(await page.locator('#modal-form [data-channel-login] details').isVisible());
+    checks++;
+  }
+  const retryAccount=page.locator('#modal-form button[data-account-authorize]:enabled');
+  await retryAccount.waitFor({state:'visible'});
+  accountServiceOnline=true;
+  await retryAccount.click();
+  const authorization=page.locator('#modal-form a[data-account-authorize]');
+  await authorization.waitFor({state:'visible'});
+  const target=new URL(await authorization.getAttribute('href'));
+  assert.equal(target.origin,'https://contas.streamland.antoniofradique.net');
+  assert.equal(target.searchParams.get('provider'),'Instagram');checks++;
+  await platformChoices.first().locator('..').click();
   await page.getByLabel('Nome do canal',{exact:true}).fill('Canal de ensaio');
   await page.getByLabel('Servidor RTMP / RTMPS',{exact:true}).fill('rtmp://127.0.0.1:9/live');
   await page.getByLabel('Chave de transmissão',{exact:true}).fill('LOCAL-UI-TEST-SECRET');

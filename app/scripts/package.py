@@ -24,7 +24,7 @@ try:
     with ZipFile(candidate, 'w', ZIP_DEFLATED) as archive:
         for base, prefix, folders, files in [
             (release, 'Streamland', ['src', 'public', 'vendor', 'runtime'], ['Streamland.exe', 'CloseStreamland.cmd', 'package.json', 'README.md', 'STREAMYARD-FEATURE-SCOPE.md']),
-            (root, 'source', ['src', 'public', 'scripts', 'test', 'electron'], ['package.json', 'README.md', 'STREAMYARD-FEATURE-SCOPE.md', '.gitignore']),
+            (root, 'source', ['src', 'public', 'scripts', 'test', 'electron'], ['package.json', 'README.md', 'STREAMYARD-FEATURE-SCOPE.md', '.gitignore'] + (['package-lock.json'] if (root / 'package-lock.json').is_file() else [])),
         ]:
             if prefix == 'Streamland' and platform == 'darwin':continue
             for folder in folders:

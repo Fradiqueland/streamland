@@ -22,3 +22,12 @@ export function utcToLocal(value,zone) {
   const p=partsAt(new Date(value).getTime(),zone);const pad=x=>String(x).padStart(2,'0');
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
+
+export function editedScheduleUtc(value, zone, disambiguation, previous) {
+  const originalZone = previous?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (previous?.at && disambiguation === 'reject' && zone === originalZone && value === utcToLocal(previous.at, zone)) {
+    // The saved instant already resolves the repeated hour. Keep its seconds as well.
+    return previous.at;
+  }
+  return localToUtc(value, zone, disambiguation);
+}

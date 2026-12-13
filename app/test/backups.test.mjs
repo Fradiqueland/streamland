@@ -9,6 +9,62 @@ function seed(app){
  app.notifications.save({enabled:true,host:'smtp.example.test',port:465,security:'tls',username:'owner',password:'SMTP-PRIVATE-456',from:'owner@example.test',to:'owner@example.test'});return cid;
 }
 
+test('a connected channel without encoder credentials keeps its group through project import and encrypted restore',async t=>{
+ const source=await fixture(t),target=await fixture(t);
+ const group=source.studio.saveChannelGroup('Concertos');
+ const id=source.studio.saveChannel({name:'Pending',platform:'LinkedIn',groupId:group.id,url:'',key:''},undefined,{authorizedAccount:true});
+ const project=await (await dispatch(source,'/api/export',{headers:{Cookie:'go_streams='+source.token}})).json();
+ await target.studio.importProject(project);
+ const imported=target.studio.state().channels[0];
+ assert.equal(imported.url,'');assert.equal(imported.hasKey,false);
+ assert.equal(target.store.data.channelGroups.find(g=>g.id===imported.groupId).name,'Concertos');
+ const archive=await exportBackup(source.store,source.studio.vault,{scope:'project',password:pass});
+ const response=await request(target,'/api/backups/restore',{backup:archive,password:pass,confirmed:true});
+ assert.equal(response.status,200);
+ assert.equal(target.studio.state().channels[0].id,id);
+ assert.equal(target.studio.state().channels[0].groupId,group.id);
+});
+
+test('groups and membership survive project merge, encrypted restore and legacy files',async t=>{
+ const source=await fixture(t),target=await fixture(t);
+ const originId=source.studio.saveChannel({name:'Kids',url:'rtmp://localhost/live',key:'SOURCE'});
+ source.store.update(s=>{s.channelGroups=[{id:'music',name:'Música'},{id:'unused',name:'Empty'}];s.channels[0].groupId='music';});
+ const exported=await dispatch(source,'/api/export',{headers:{Cookie:'go_streams='+source.token}});
+ assert.equal(exported.status,200);
+ const project=await exported.json();
+ assert.deepEqual(project.channelGroups,source.store.data.channelGroups);
+ assert.ok(!JSON.stringify(project).includes('SOURCE'));
+ const localId=target.studio.saveChannel({name:'Kids',url:'rtmp://localhost/live',key:'LOCAL'});
+ target.store.update(s=>{s.channelGroups=[{id:'mine',name:'MÚSICA'},{id:'local',name:'Local'}];});
+ await target.studio.importProject(project);
+ assert.equal(target.store.data.channels[0].groupId,'mine');
+ assert.equal(target.store.data.channels[0].id,localId);
+ assert.equal(target.studio.vault.decrypt(target.store.data.channels[0].secret),'LOCAL');
+ assert.deepEqual(target.store.data.channelGroups.map(g=>g.name),['MÚSICA','Local','Empty']);
+ target.store.update(s=>{s.channels[0].groupId='local';});
+ await target.studio.importProject(project);
+ assert.equal(target.store.data.channels[0].groupId,'local');
+ assert.equal(target.store.data.channelGroups.length,3);
+ const legacy=structuredClone(project);
+ delete legacy.channelGroups;delete legacy.channels[0].groupId;
+ await target.studio.importProject(legacy);
+ assert.equal(target.store.data.channels[0].groupId,'local');
+ const before=structuredClone(target.store.data);
+ const invalid=structuredClone(project);invalid.channels[0].groupId='absent';
+ await assert.rejects(target.studio.importProject(invalid));
+ assert.deepEqual(target.store.data,before);
+ const archive=await exportBackup(source.store,source.studio.vault,{scope:'project',password:pass});
+ const response=await request(target,'/api/backups/restore',{backup:archive,password:pass,confirmed:true});
+ assert.equal(response.status,200);assert.deepEqual(target.store.data.channelGroups,project.channelGroups);
+ assert.equal(target.store.data.channels[0].id,originId);assert.equal(target.store.data.channels[0].groupId,'music');
+ const payload=await decryptBackup(archive,pass);
+ payload.data.channels[0].groupId='missing';
+ assert.throws(()=>prepareBackupRestore(payload,target.store.data,target.studio.vault,target.store.directory));
+ delete payload.data.channelGroups;delete payload.data.channels[0].groupId;
+ const restored=prepareBackupRestore(payload,target.store.data,target.studio.vault,target.store.directory);
+ assert.deepEqual(restored.data.channelGroups,[]);assert.ok(!restored.data.channels[0].groupId);
+});
+
 test('restoring reserved object identifiers fails before changing the existing project',async t=>{
  for(const reserved of ['__proto__','constructor','toString']){
   const source=await fixture(t),target=await fixture(t),old=seed(source);
@@ -37,6 +93,40 @@ test('restore rejects non-string schedule timestamps before corrupting dashboard
  const source=await fixture(t),target=await fixture(t);seed(source);source.store.update(s=>{s.schedules[0].at=123;});
  const backup=await exportBackup(source.store,source.studio.vault,{scope:'all',password:pass,interface:preferences}),before=JSON.stringify(target.store.data);
  assert.equal((await request(target,'/api/backups/restore',{backup,password:pass,confirmed:true})).status,400);assert.equal(JSON.stringify(target.store.data),before);
+});
+
+test('encrypted backup retains inactive schedule history after normal removal of its sources and channels',async t=>{
+ const source=await fixture(t),target=await fixture(t),channelId=seed(source);
+ source.store.update(s=>{
+  const schedule=s.schedules[0];
+  Object.assign(schedule,{status:'triggered',armed:false});
+  s.schedules.push({...schedule,id:'direct-history',mediaId:'video-a',playlistId:null,status:'cancelled'});
+ });
+ const history=structuredClone(source.store.data.schedules);
+ source.studio.remove('playlists','playlist-a');
+ source.studio.remove('media','video-a');
+ source.studio.remove('channels',channelId);
+ const backup=await exportBackup(source.store,source.studio.vault,{scope:'project',password:pass});
+ assert.equal((await request(target,'/api/backups/restore',{backup,password:pass,confirmed:true})).status,200);
+ assert.deepEqual(target.store.data.schedules,history);
+ assert.deepEqual(target.store.data.channels,[]);
+ assert.deepEqual(target.store.data.media,[]);
+ assert.deepEqual(target.store.data.playlists,[]);
+});
+
+test('active schedules require existing sources and channels, and historical references must be valid IDs',async t=>{
+ const app=await fixture(t);seed(app);
+ const envelope=await exportBackup(app.store,app.studio.vault,{scope:'project',password:pass});
+ const payload=await decryptBackup(envelope,pass);
+ for(const status of ['pending','starting']){
+  for(const changed of [{playlistId:'removed'},{playlistId:null,mediaId:'removed'},{channelIds:['removed']}]){
+   const copy=structuredClone(payload);
+   Object.assign(copy.data.schedules[0],changed,{status});
+   assert.throws(()=>prepareBackupRestore(copy,app.store.data,app.studio.vault,app.store.directory));
+  }
+ }
+ const schedule=payload.data.schedules[0];Object.assign(schedule,{status:'triggered',channelIds:['__proto__']});
+ assert.throws(()=>prepareBackupRestore(payload,app.store.data,app.studio.vault,app.store.directory));
 });
 test('full encrypted backup restores the same IDs, ordering, duplicates, keys, settings and history into a different vault',async t=>{
  const source=await fixture(t),target=await fixture(t),cid=seed(source);target.studio.saveChannel({name:'Discarded channel',url:'rtmp://localhost/live',key:'OLD'});

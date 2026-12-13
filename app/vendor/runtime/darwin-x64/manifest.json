@@ -1,38 +1,39 @@
 {
   "target": "darwin-x64",
-  "node": "24.14.1",
-  "nodeArchiveSha256": "2526230ad7d922be82d4fdb1e7ee1e84303e133e3b4b0ec4c2897ab31de0253d",
-  "ffmpeg": "b6.1.1",
+  "node": "24.22.3",
+  "nodeArchiveSha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
+  "ffmpeg": "9.1",
+  "origin": "Node.js official distribution; Martin Riedl macOS release build",
   "files": [
     {
       "name": "node",
-      "bytes": 121494672,
-      "sha256": "9ab4f6249a8de4671c3205ef58621dfb19d120a9c59fd96ed206571bafb0319c"
+      "bytes": 125755312,
+      "sha256": "796184b9a19ed300b1ba7cd0f7e49558fee9fc0f05080bb036025490a5a2edf3"
     },
     {
       "name": "NODE-LICENSE.txt",
-      "bytes": 156926,
-      "sha256": "4573185d56580da2b890ba34a85a409257640f1c5632eade4300137266194d18"
+      "bytes": 157609,
+      "sha256": "5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace"
     },
     {
       "name": "ffmpeg",
-      "bytes": 78862176,
-      "sha256": "ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894"
+      "bytes": 95329264,
+      "sha256": "1d6e304464619a50c36dfc9a6a2f08bc124cef7f7901fa66158b9d5df1da9be2"
     },
     {
       "name": "ffprobe",
-      "bytes": 78780408,
-      "sha256": "fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0"
+      "bytes": 95121072,
+      "sha256": "08628babfba2b69c83f5071586d75207feb698594304e4bee0c5c134a258f1d1"
     },
     {
       "name": "FFMPEG-LICENSE.txt",
-      "bytes": 4346,
-      "sha256": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af"
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
     },
     {
       "name": "FFMPEG-README.txt",
-      "bytes": 6227,
-      "sha256": "e88a0325f8e5b75210355e37341824f074d3cd82def2125be54c914b62848a36"
+      "bytes": 436,
+      "sha256": "a16286e31b462e5b6ee459f5a6199ddea8657d47098c4622eea4952e28ef6ac1"
     }
   ]
 }

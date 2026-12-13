@@ -13,7 +13,12 @@ export class LocalRecordings {
   try{
    this.items=fs.existsSync(this.file)?JSON.parse(fs.readFileSync(this.file,'utf8')):[];
    if(!Array.isArray(this.items)||this.items.some(i=>!i||typeof i!=='object'||! /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(i.id)||typeof i.created!=='string'||!Number.isFinite(Date.parse(i.created))||!['recording','finalizing','interrupted','completed'].includes(i.status)||!['webm','mp4','m4a',undefined].includes(i.format)||!['video','audio',undefined].includes(i.kind)||!Number.isSafeInteger(i.bytes)||i.bytes<0||(i.error!==undefined&&typeof i.error!=='string')||(i.ended!==undefined&&(typeof i.ended!=='string'||!Number.isFinite(Date.parse(i.ended)))))||new Set(this.items.map(i=>i.id)).size!==this.items.length)throw Error();
-   for(const item of this.items){if(item.directory!==undefined&&!this.validDirectory(item.directory))throw Error();item.format||='webm';item.error||='';}
+   for(const item of this.items){
+    if(item.directory!==undefined&&!this.validDirectory(item.directory))throw Error();
+    item.format||='webm';item.error||='';
+    if(item.linkedFile!==undefined && (!this.validDirectory(item.linkedFile) || item.status!=='completed' ||
+       item.directory!==undefined || path.extname(item.linkedFile).toLowerCase()!=='.'+item.format))throw Error();
+   }
   }catch{throw new AppError('Local recording index could not be read. Files were preserved.',500);}
   for(const item of this.items)if(['recording','finalizing'].includes(item.status))item.status='interrupted';
   if(clock)this.timer=setInterval(()=>{for(const record of this.active.values())if(Date.now()-record.lastInput>20000)void this.finish(record.item.id).catch(()=>{});},2000).unref();
@@ -37,7 +42,7 @@ export class LocalRecordings {
   const next={directory:this.prepareDirectory(input.directory),askEveryTime:input.askEveryTime,revision:Math.max(Date.now(),this.preferences.revision+1)};
   this.checkSpace(next.directory);atomicWrite(this.preferencesFile,JSON.stringify(next));this.preferences=next;return {...next};
  }
- location(item){return item.directory||this.root;}
+ location(item){return item.linkedFile ? path.dirname(item.linkedFile) : item.directory||this.root;}
  start({confirmed=false,feedId,directory,kind='video',format=feedId?'mp4':kind==='audio'?'m4a':'webm',context=feedId?'live':'recorder'}={}){
   if(!confirmed)throw new AppError('Confirm recording to this computer.');
   if(!['video','audio'].includes(kind)||!(kind==='audio'?['m4a','webm']:['mp4','webm']).includes(format)||(feedId&&(kind!=='video'||format!=='mp4')))throw new AppError('Choose a valid recording type and format.');
@@ -114,7 +119,12 @@ export class LocalRecordings {
     let indexFailure;try{this.save();}catch(error){indexFailure=error;}
     if(record){
      record.detach?.();
-     if(record.child){const timer=setTimeout(()=>record.child.kill(),10000).unref();record.stream.end();await record.childDone;clearTimeout(timer);}
+     if(record.child){
+      const graceMs=record.feedId && !record.error ? 20000 : 10000;
+      const timer=setTimeout(()=>record.child.kill(),graceMs).unref();
+      record.stream.end();
+      try { await record.childDone; } finally { clearTimeout(timer); }
+     }
      else await new Promise(resolve=>{if(record.stream.closed)return resolve();record.stream.once('close',resolve);record.stream.end();});
      this.active.delete(id);
     }
@@ -147,7 +157,7 @@ export class LocalRecordings {
   if(confirmed!==true)throw new AppError('Confirm permanent deletion of the local recording.');
   const item=this.items.find(item=>item.id===id);if(!item)throw new AppError('Recording not found.',404);
   if(this.closed||this.studio.closing||this.active.has(id)||this.finalizing.has(id)||!['completed','interrupted'].includes(item.status))throw new AppError('Stop and finish the recording before deleting it.',409);
-  const files=[path.join(this.location(item),id+'.'+item.format),path.join(this.location(item),id+'.part')];
+  const files=item.linkedFile ? [] : [path.join(this.location(item),id+'.'+item.format),path.join(this.location(item),id+'.part')];
   const comparable=value=>process.platform==='win32'?path.resolve(value).toLowerCase():path.resolve(value);
   if(this.studio.store.data?.media?.some(media=>!media.source&&typeof media.path==='string'&&files.some(file=>comparable(file)===comparable(media.path))))throw new AppError('Esta gravação está na biblioteca de vídeos. Retire-a da biblioteca antes de apagar o ficheiro.',409);
   // Only this indexed recording's exact filenames are eligible. Never recurse
@@ -156,9 +166,9 @@ export class LocalRecordings {
   try{for(const file of files){try{fs.unlinkSync(file);}catch(error){if(error.code!=='ENOENT')throw error;}}}
   catch{throw new AppError('The recording could not be fully deleted. Close any player using it and try again.',409);}
   const previous=this.items;this.items=previous.filter(entry=>entry!==item);
-  try{this.save();}catch{this.items=previous;throw new AppError('Recording files were deleted, but the list could not be saved. Retry to remove the entry.',507);}
+  try{this.save();}catch{this.items=previous;throw new AppError(item.linkedFile?'The local recording index could not be saved. Check free disk space.':'Recording files were deleted, but the list could not be saved. Retry to remove the entry.',507);}
   return {ok:true,id};
  }
- media(id){const item=this.items.find(i=>i.id===id);if(!item||item.status!=='completed')throw new AppError('Finish the recording before downloading it.',409);return path.join(this.location(item),id+'.'+item.format);}
+ media(id){const item=this.items.find(i=>i.id===id);if(!item||item.status!=='completed')throw new AppError('Finish the recording before downloading it.',409);return item.linkedFile||path.join(this.location(item),id+'.'+item.format);}
  async shutdown(){this.closed=true;clearInterval(this.timer);await Promise.allSettled([...this.active.keys()].map(id=>this.finish(id)).concat([...this.finalizing.values()]));}
 }

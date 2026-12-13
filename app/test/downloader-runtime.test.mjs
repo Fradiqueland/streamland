@@ -59,7 +59,7 @@ test('YouTube downloads preserve a configured FFmpeg executable with a custom fi
 test('online YouTube source resolution carries Node mode into the downloader subprocess',async t=>{
  electronHost(t);let invocation;
  const sources=new RemoteSources({base:'http://127.0.0.1:4317',settings:()=>({}),execute:async(command,args,options)=>{
-  invocation={command,args,options};return {stdout:JSON.stringify({protocol:'https',ext:'mp4',duration:3,url:'https://r.googlevideo.com/controlled'})};
+  invocation={command,args,options};return {stdout:JSON.stringify({protocol:'https',ext:'mp4',vcodec:'avc1',acodec:'mp4a',duration:3,url:'https://r.googlevideo.com/controlled'})};
  }});t.after(()=>sources.shutdown());
  await sources.resolve(sources.entry({path:'https://youtu.be/abcdefghijk'}));
  assert.equal(invocation.args[invocation.args.indexOf('--js-runtimes')+1],'node:'+process.execPath);

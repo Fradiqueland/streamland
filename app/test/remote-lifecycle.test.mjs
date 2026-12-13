@@ -17,7 +17,7 @@ const request=(range)=>({method:'GET',headers:range?{range}:{}});
 
 test('a disconnected reader releases its slot while another reader keeps shared YouTube resolution',async()=>{
  const gate=deferred();let resolutions=0,opened=0,firstSettled=false;
- const sources=remote({execute:async()=>{resolutions++;await gate.promise;return{stdout:JSON.stringify({protocol:'https',ext:'mp4',duration:2,url:'https://r.googlevideo.com/test'})};},open:async()=>{opened++;return response();}});
+ const sources=remote({execute:async()=>{resolutions++;await gate.promise;return{stdout:JSON.stringify({protocol:'https',ext:'mp4',vcodec:'avc1',acodec:'mp4a',duration:2,url:'https://r.googlevideo.com/test'})};},open:async()=>{opened++;return response();}});
  const entry=sources.entry({path:'https://youtu.be/abcdefghijk'}),first=sink(),second=sink();
  const a=sources.serve(request(),first,entry).then(()=>({ok:true}),error=>({error})).finally(()=>{firstSettled=true;});
  const b=sources.serve(request(),second,entry);
@@ -96,10 +96,10 @@ test('a missing bundled downloader can be retried after its tool setting is repa
  // Exercise the missing-tool branch even when CI has prepared its bundled tools.
  t.mock.method(fs,'statSync',(file,...args)=>{if(path.resolve(String(file))===bundled)throw Object.assign(Error('Controlled missing bundled downloader'),{code:'ENOENT'});return stat(file,...args);});
  t.mock.method(fs,'existsSync',file=>path.resolve(String(file))===runtime||exists(file));
- const sources=remote({settings:()=>settings,execute:async()=>{executed++;return{stdout:JSON.stringify({protocol:'https',ext:'mp4',duration:2,url:'https://r.googlevideo.com/repaired'})};}});
+ const sources=remote({settings:()=>settings,execute:async()=>{executed++;return{stdout:JSON.stringify({protocol:'https',ext:'mp4',vcodec:'avc1',acodec:'mp4a',duration:2,url:'https://r.googlevideo.com/repaired'})};}});
  const entry=sources.entry({path:'https://youtu.be/abcdefghijk'});
  try{
-  await assert.rejects(sources.resolve(entry),/YouTube source unavailable/);
+  await assert.rejects(sources.resolve(entry),/O yt-dlp incluído na aplicação está em falta/);
   assert.equal(executed,0);
   settings={ytdlp:'controlled-downloader'};
   const resolved=await sources.resolve(entry);

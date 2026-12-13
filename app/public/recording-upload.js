@@ -1,5 +1,4 @@
-import {language} from './i18n.js';
-const t=(en,pt)=>language()==='pt-PT'?pt:en;
+import {localized as t} from './i18n.js';
 
 export class RecordingUpload {
  constructor(send,onError,limit=8*1024*1024){Object.assign(this,{send,onError,limit});this.pending=Promise.resolve();this.bytes=0;this.sequence=0;this.error=null;}

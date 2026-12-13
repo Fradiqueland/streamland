@@ -1,90 +1,128 @@
 {
-  "node": "24.14.1",
-  "ffmpegRelease": "b6.1.1",
-  "files": [
+  "node": "24.22.3",
+  "ffmpegRelease": "9.1",
+  "files": [],
+  "bundles": [
     {
       "target": "win32-x64",
-      "name": "ffmpeg.exe",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64",
-      "bytes": 82797568,
-      "sha256": "04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00"
-    },
-    {
-      "target": "win32-x64",
-      "name": "ffprobe.exe",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-win32-x64",
-      "bytes": 82668032,
-      "sha256": "3a7e2dc003dc2cd1472827e4c7c4f056ae1ae0ae7c5bbc580c99b49827351ba4"
-    },
-    {
-      "target": "win32-x64",
-      "name": "FFMPEG-LICENSE.txt",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/win32-x64.LICENSE",
-      "bytes": 35147,
-      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
-    },
-    {
-      "target": "win32-x64",
-      "name": "FFMPEG-README.txt",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/win32-x64.README",
-      "bytes": 39494,
-      "sha256": "a636a7183c58006351acbaf35303c0ed85c6e1320fd4e80de453ba6157de6311"
+      "file": "ffmpeg-9.1-full_build.zip",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip",
+      "bytes": 264268459,
+      "sha256": "f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48",
+      "members": {
+        "ffmpeg-9.1-full_build/bin/ffmpeg.exe": "ffmpeg.exe",
+        "ffmpeg-9.1-full_build/bin/ffprobe.exe": "ffprobe.exe",
+        "ffmpeg-9.1-full_build/LICENSE": "FFMPEG-LICENSE.txt",
+        "ffmpeg-9.1-full_build/README.txt": "FFMPEG-README.txt"
+      }
     },
     {
       "target": "darwin-x64",
-      "name": "ffmpeg",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-x64",
-      "bytes": 78862176,
-      "sha256": "ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894"
+      "file": "darwin-x64-ffmpeg.zip",
+      "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffmpeg.zip",
+      "bytes": 34064287,
+      "sha256": "35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e",
+      "members": {
+        "ffmpeg": "ffmpeg"
+      }
     },
     {
       "target": "darwin-x64",
-      "name": "ffprobe",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-darwin-x64",
-      "bytes": 78780408,
-      "sha256": "fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0"
-    },
-    {
-      "target": "darwin-x64",
-      "name": "FFMPEG-LICENSE.txt",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/darwin-x64.LICENSE",
-      "bytes": 4346,
-      "sha256": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af"
-    },
-    {
-      "target": "darwin-x64",
-      "name": "FFMPEG-README.txt",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/darwin-x64.README",
-      "bytes": 6227,
-      "sha256": "e88a0325f8e5b75210355e37341824f074d3cd82def2125be54c914b62848a36"
+      "file": "darwin-x64-ffprobe.zip",
+      "url": "https://ffmpeg.martin-riedl.de/download/macos/amd64/1795212433_9.1/ffprobe.zip",
+      "bytes": 33959464,
+      "sha256": "41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad",
+      "members": {
+        "ffprobe": "ffprobe"
+      }
     },
     {
       "target": "darwin-arm64",
-      "name": "ffmpeg",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64",
-      "bytes": 45568216,
-      "sha256": "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584"
+      "file": "darwin-arm64-ffmpeg.zip",
+      "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip",
+      "bytes": 28623086,
+      "sha256": "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1",
+      "members": {
+        "ffmpeg": "ffmpeg"
+      }
     },
     {
       "target": "darwin-arm64",
-      "name": "ffprobe",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-darwin-arm64",
-      "bytes": 45528808,
-      "sha256": "bb2db6f5d8cef919da12fbf592119a987202a8c060a886f3cab091f9cab90b64"
-    },
-    {
-      "target": "darwin-arm64",
-      "name": "FFMPEG-LICENSE.txt",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/darwin-arm64.LICENSE",
-      "bytes": 4376,
-      "sha256": "cb48bf09a11f5fb576cddb0431c8f5ed0a60157a9ec942adffc13907cbe083f2"
-    },
-    {
-      "target": "darwin-arm64",
-      "name": "FFMPEG-README.txt",
-      "url": "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/darwin-arm64.README",
-      "bytes": 1810,
-      "sha256": "05ba4b92c96605434b1aaae3eedf5a2c280c9607bf78ffca9a5b536d9af2dc6a"
+      "file": "darwin-arm64-ffprobe.zip",
+      "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffprobe.zip",
+      "bytes": 28541295,
+      "sha256": "6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd",
+      "members": {
+        "ffprobe": "ffprobe"
+      }
     }
-  ]
+  ],
+  "expected": {
+    "win32-x64": [
+      {
+        "name": "ffmpeg.exe",
+        "bytes": 231078400,
+        "sha256": "3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf"
+      },
+      {
+        "name": "ffprobe.exe",
+        "bytes": 230862848,
+        "sha256": "ff181a5b52664aae7a9f673c3a718440706b33511e8a3e38064ff4f21f1a7bed"
+      },
+      {
+        "name": "FFMPEG-LICENSE.txt",
+        "bytes": 35147,
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      },
+      {
+        "name": "FFMPEG-README.txt",
+        "bytes": 48006,
+        "sha256": "25b75c3ab76c07ddabc1d2312543b1d1795b1f745b349db4c18e58a77e448ec8"
+      }
+    ],
+    "darwin-x64": [
+      {
+        "name": "ffmpeg",
+        "bytes": 95329264,
+        "sha256": "1d6e304464619a50c36dfc9a6a2f08bc124cef7f7901fa66158b9d5df1da9be2"
+      },
+      {
+        "name": "ffprobe",
+        "bytes": 95121072,
+        "sha256": "08628babfba2b69c83f5071586d75207feb698594304e4bee0c5c134a258f1d1"
+      },
+      {
+        "name": "FFMPEG-LICENSE.txt",
+        "bytes": 35147,
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      },
+      {
+        "name": "FFMPEG-README.txt",
+        "bytes": 436,
+        "sha256": "a16286e31b462e5b6ee459f5a6199ddea8657d47098c4622eea4952e28ef6ac1"
+      }
+    ],
+    "darwin-arm64": [
+      {
+        "name": "ffmpeg",
+        "bytes": 66848272,
+        "sha256": "bc18dd239c4e699e080f0d92d3707004a160da54e12f8d4946e4145080143d40"
+      },
+      {
+        "name": "ffprobe",
+        "bytes": 66656944,
+        "sha256": "9f0f5582b5d59c26279309b71fa8d7e2cec23910a2dfb0212e6724f2e18a521d"
+      },
+      {
+        "name": "FFMPEG-LICENSE.txt",
+        "bytes": 35147,
+        "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+      },
+      {
+        "name": "FFMPEG-README.txt",
+        "bytes": 438,
+        "sha256": "62c1adc8b1ac83f6ae8024fd9526e5c7cddf6a883733b34f666147caf0a46849"
+      }
+    ]
+  }
 }

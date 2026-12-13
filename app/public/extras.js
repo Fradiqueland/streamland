@@ -1,3 +1,4 @@
+export {migrationSettings,openMigration,migrationRestoreNotice} from './migration-ui.js';
 import {tr,language,localeTag,setLanguage,applyLocale} from './i18n.js';
 import {paginate,paginationBar} from './studio-ui.js';
 const defaults={copy:false,videoBitrate:2500,audioBitrate:128,fps:30,aspect:'16:9'};

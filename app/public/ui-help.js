@@ -248,6 +248,13 @@ export function installContextHelp(doc=globalThis.document,win=globalThis.window
   if(!positionRule)for(const sheet of doc.styleSheets)try{positionRule=[...sheet.cssRules].find(rule=>rule.selectorText==='#control-help');if(positionRule)break;}catch{}
   if(positionRule){const viewport={width:doc.documentElement?.clientWidth||win.innerWidth,height:win.innerHeight};positionRule.style.setProperty('max-width',Math.max(1,Math.min(360,viewport.width-24))+'px');positionRule.style.setProperty('max-height',Math.max(1,viewport.height-24)+'px');const point=tooltipPosition(entries.get(active).icon.getBoundingClientRect(),tip.getBoundingClientRect(),viewport);positionRule.style.setProperty('left',point.left+'px');positionRule.style.setProperty('top',point.top+'px');}
  }
+ function moveControl(control,parent,before=null){
+  const focused=doc.activeElement===control;
+  if(focused&&typeof parent.moveBefore==='function')parent.moveBefore(control,before);
+  else if(before)before.before(control);
+  else parent.appendChild(control);
+  if(focused&&control.isConnected&&doc.activeElement!==control)control.focus({preventScroll:true});
+ }
  function refresh(){
   if(refreshing)return;refreshing=true;
   try{
@@ -255,7 +262,8 @@ export function installContextHelp(doc=globalThis.document,win=globalThis.window
     if(active===control)hide();
     // Capture and recorder panels are detached on navigation, then reused.
     // Unwrap their real controls before removing decoration.
-    if(entry.wrapper?.parentNode&&entry.wrapper.contains(control))entry.wrapper.replaceWith(control);else entry.wrapper?.remove();
+    if(entry.wrapper?.parentNode&&entry.wrapper.contains(control))moveControl(control,entry.wrapper.parentNode,entry.wrapper);
+    entry.wrapper?.remove();
     entry.icon.remove();sources.delete(entry.icon);entries.delete(control);delete control.dataset.helpId;
     if(entry.field&&!entry.field.querySelectorAll('.control-info').length)entry.field.classList.remove('control-info-field');
    }
@@ -274,7 +282,7 @@ export function installContextHelp(doc=globalThis.document,win=globalThis.window
       label.classList.add('control-info-field');label.appendChild(icon);
      }else if(control.tagName==='SUMMARY'){if(!control.getAttribute('aria-label')&&!control.getAttribute('aria-labelledby'))control.setAttribute('aria-label',labelText(control));icon.classList.add('control-info-summary');control.appendChild(icon);}
      else if(control.dataset.recorder==='resize-camera'){icon.classList.add('control-info-overlay');control.after(icon);}
-     else{wrapper=doc.createElement('span');wrapper.className='control-info-pair'+(['INPUT','SELECT','TEXTAREA'].includes(control.tagName)?' control-info-input':'');control.before(wrapper);wrapper.appendChild(control);wrapper.appendChild(icon);}
+     else{wrapper=doc.createElement('span');wrapper.className='control-info-pair'+(['INPUT','SELECT','TEXTAREA'].includes(control.tagName)?' control-info-input':'');control.before(wrapper);moveControl(control,wrapper);wrapper.appendChild(icon);}
      entry={icon,wrapper,field:label&&['INPUT','SELECT','TEXTAREA'].includes(control.tagName)?label:null};entries.set(control,entry);
     }
     entry.icon.setAttribute('aria-label',uiText('Information: ','Informação: ')+controlLabel(control));

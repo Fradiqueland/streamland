@@ -10,11 +10,25 @@ const {wireCapturePermissions}=require('./capture-policy.cjs');
 const {openCapturePicker,nativeText,supported}=require('./capture-picker.cjs');
 
 app.setName('Streamland');
-app.setAppUserModelId('net.antoniofradique.gostreams');
+if (process.platform === 'win32') app.setAppUserModelId('net.antoniofradique.gostreams');
 app.enableSandbox();
-const local=process.env.LOCALAPPDATA||path.join(app.getPath('home'),'AppData','Local');
-const paths=userPaths(local,process.env.GO_STREAMS_DATA);
-fs.mkdirSync(paths.host,{recursive:true});app.setPath('userData',paths.host);
+const portable = process.platform === 'win32' && require('../package.json').streamlandPortable === true;
+const installedWindows = process.platform === 'win32' && !portable;
+function desktopPaths() {
+  if (installedWindows) {
+    const local = process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local');
+    return userPaths(local, process.env.GO_STREAMS_DATA);
+  }
+  const state = portable
+    ? path.join(path.dirname(process.execPath), 'Streamland-data')
+    : path.join(app.getPath('appData'), 'Streamland');
+  return {state, data:path.join(state, 'data'), host:path.join(state, 'electron-host')};
+}
+const paths = desktopPaths();
+fs.mkdirSync(paths.state, {recursive:true, mode:0o700});
+fs.mkdirSync(paths.host, {recursive:true, mode:0o700});
+app.setPath('userData', paths.host);
+app.setPath('sessionData', paths.host);
 let window,backend,requestQuit,quitting=false,quitRequests=0,rendererGone=false,quitErrorVisible=false,smokeCloseFixture;
 const smoke=process.env.GO_STREAMS_ELECTRON_SMOKE==='1'&&Boolean(process.env.GO_STREAMS_DATA);
 if(!app.requestSingleInstanceLock())app.quit();
@@ -37,15 +51,17 @@ async function start(){
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid local port.');
  const busy=await new Promise(resolve=>{const socket=net.connect({host:'127.0.0.1',port});let settled=false;const done=value=>{if(settled)return;settled=true;socket.destroy();resolve(value);};socket.once('connect',()=>done(true));socket.once('error',()=>done(false));socket.setTimeout(1000,()=>done(false));});
  if(busy){const error=Error('The local port is in use.');error.code='EADDRINUSE';throw error;}
- if((!process.env.GO_STREAMS_DATA||process.env.GO_STREAMS_LEGACY_DATA)&&(!fs.existsSync(paths.data)||fs.readdirSync(paths.data).length===0)){
+ if(installedWindows && (!process.env.GO_STREAMS_DATA||process.env.GO_STREAMS_LEGACY_DATA)&&(!fs.existsSync(paths.data)||fs.readdirSync(paths.data).length===0)){
   const legacy=legacySettings();migrateData(paths.data,legacy.legacy||discoverLegacy(legacy.source));
  }
  fs.mkdirSync(paths.data,{recursive:true});
  const root=path.resolve(__dirname,'..');
  const {createApplication}=await import(pathToFileURL(path.join(root,'src','server.mjs')).href);
- backend=await createApplication({directory:paths.data,port,picker:async()=>{
+ backend=await createApplication({directory:paths.data,port,portableVault:!installedWindows,picker:async({kind='videos'}={})=>{
   const locale=await interfaceLanguage(),t=(en,pt)=>nativeText(locale,pt,en);
-  const result=await dialog.showOpenDialog(window,{title:t('Import videos','Importar vídeos'),buttonLabel:t('Add','Adicionar'),properties:['openFile','multiSelections'],filters:[{name:t('Videos','Vídeos'),extensions:['mp4','mkv','mov','webm','avi','m4v','ts']}]});
+  const result=await dialog.showOpenDialog(window,kind==='thumbnail'?{
+   title:t('Choose the original thumbnail','Escolher a miniatura original'),properties:['openFile'],filters:[{name:'PNG, JPG',extensions:['png','jpg','jpeg']}]
+  }:{title:t('Import videos','Importar vídeos'),buttonLabel:t('Add','Adicionar'),properties:['openFile','multiSelections'],filters:[{name:t('Videos','Vídeos'),extensions:['mp4','mkv','mov','webm','avi','m4v','ts']}]});
   return result.canceled?[]:result.filePaths;
  },folderPicker:async({directory})=>{
   const locale=await interfaceLanguage(),t=(en,pt)=>nativeText(locale,pt,en);
@@ -148,6 +164,17 @@ async function smokeCheck(browserSession){
   if(Date.now()-started>20000)throw Error('Electron interface did not become ready.');
   await new Promise(resolve=>setTimeout(resolve,100));
  }
+ const alternateLinks = await window.webContents.executeJavaScript(`(async () => {
+    document.querySelector('[data-action="other-versions"]').click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const links = Array.from(document.querySelectorAll('#dialog .edition-links a'), a => a.href);
+    document.querySelector('#dialog').close();
+    return links;
+  })()`);
+ const expected = [portable ? 'windows' : 'windows-portable', 'mac', 'linux'];
+ if (alternateLinks.length !== 3 || !expected.every(name => alternateLinks.includes('https://antoniofradique.net/streamland-' + name))) {
+   throw Error('Incorrect cross-platform links');
+ }
  const prior=process.env.GO_STREAMS_ELECTRON_EXPECT_EXISTING==='1';
  const renderer=await window.webContents.executeJavaScript(`({nodeHidden:typeof require==='undefined'&&typeof process==='undefined',icons:document.querySelectorAll('.creator-social-links a').length,saved:localStorage.getItem('electron-persistence-smoke')})`);
  if(!renderer.nodeHidden||renderer.icons!==9)throw Error('Electron renderer verification failed.');
@@ -161,7 +188,7 @@ async function smokeCheck(browserSession){
  }
  const recordingDownloads=await smokeRecordingDownloads(browserSession,runProcess);
  await browserSession.flushStorageData();await browserSession.cookies.flushStore();
- const proof={version:app.getVersion(),electron:process.versions.electron,chromium:process.versions.chrome,node:process.versions.node,sandbox:true,nodeHidden:renderer.nodeHidden,socialIcons:renderer.icons,priorSessionPreserved:prior,protectedProjectPreserved:prior,downloaderJavaScriptRuntimeVerified:true,recordingDownloads};
+ const proof={alternateLinks,version:app.getVersion(),electron:process.versions.electron,chromium:process.versions.chrome,node:process.versions.node,sandbox:true,nodeHidden:renderer.nodeHidden,socialIcons:renderer.icons,priorSessionPreserved:prior,protectedProjectPreserved:prior,downloaderJavaScriptRuntimeVerified:true,recordingDownloads};
  const proofPath=path.join(paths.data,prior?'electron-second-launch.json':'electron-first-launch.json');
  await prepareSmokeWindowClose({proof,proofPath,runProcess});
  window.close();await requestQuit();
@@ -175,7 +202,7 @@ async function prepareSmokeWindowClose({proof,proofPath,runProcess}){
   const state=window.__nativeCloseSmoke={chunks:0,starts:0,color:'#cc2233'};
   const draw=()=>{context.fillStyle=state.color;context.fillRect(0,0,640,360);};draw();state.timer=setInterval(draw,33);
   navigator.mediaDevices.getUserMedia=async()=>canvas.captureStream(30);
-  const NativeRecorder=window.MediaRecorder;window.MediaRecorder=class extends NativeRecorder{start(){state.starts++;this.addEventListener('dataavailable',event=>{if(event.data.size)state.chunks++;});return super.start(100000);}};
+  const NativeRecorder=window.MediaRecorder;window.MediaRecorder=class extends NativeRecorder{start(){this.addEventListener('start',()=>{state.starts++;},{once:true});this.addEventListener('dataavailable',event=>{if(event.data.size)state.chunks++;});return super.start(100000);}};
   const panel=document.querySelector('.recorder-studio');
   for(const [name,value]of Object.entries({mode:'camera',sound:'none',quality:'720',countdown:'0',aspect:'original',directory:${JSON.stringify(backend.recordings.root)}})){
    const field=panel.querySelector('[name="'+name+'"]');field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
@@ -186,7 +213,11 @@ async function prepareSmokeWindowClose({proof,proofPath,runProcess}){
  await waitFor("Boolean(document.querySelector('.recorder-preview').srcObject)&&!document.querySelector('[data-recorder=start]').disabled",'preview');
  await evaluate("document.querySelector('[data-recorder=start]').click()");
  await waitFor("!document.querySelector('[data-recorder=stop]').disabled",'recording');
- await new Promise(resolve=>setTimeout(resolve,350));await evaluate("window.__nativeCloseSmoke.color='#22cc88'");await new Promise(resolve=>setTimeout(resolve,450));
+ // The encoder may take longer than a short clip to initialise on a cold GPU.
+ await waitFor("window.__nativeCloseSmoke.starts===1",'recorder start');
+ await new Promise(resolve=>setTimeout(resolve,650));
+ await evaluate("window.__nativeCloseSmoke.color='#22cc88'");
+ await new Promise(resolve=>setTimeout(resolve,650));
  const before=await evaluate('({chunks:window.__nativeCloseSmoke.chunks,starts:window.__nativeCloseSmoke.starts})');
  const records=[...backend.recordings.active.values()];
  if(before.chunks!==0||before.starts!==1||records.length!==1||records[0].sequence!==0)throw Error('Native close must begin before the recording produces its first chunk.');

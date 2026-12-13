@@ -274,7 +274,7 @@ test('OAuth account identity and granted scopes require the documented provider 
   ['YouTube',{items:[{id:123,snippet:{title:'Host'}}]}],
   ['YouTube',{items:[{id:{invalid:true},snippet:{title:'Host'}}]}]
  ]){
-  value=payload;await assert.rejects(f.chat.auth.accept(provider,{access_token:'private',expires_in:3600}),/permission|authorized|response/);
+  value=payload;await assert.rejects(f.chat.auth.accept(provider,{access_token:'private',expires_in:3600}),/permission|authorized|response|não apresentou um canal do YouTube/);
   assert.equal(f.chat.auth.data.accounts[provider],undefined);
  }
 });
