@@ -26,6 +26,7 @@ import { validateEncoding } from './encoding.mjs';
 import {operationSettings, validateOperations} from './operations.mjs';
 import { Downloads } from './downloads.mjs';
 import { Notifications } from './notifications.mjs';
+import {handoff,ready} from './component-store.cjs';
 import {DependencyChecks} from './dependency-check.mjs';
 import {Updates} from './updates.mjs';
 
@@ -252,8 +253,8 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
         return json(res, await healthCache);
       }
       if (pathname === '/api/dependencies/check' && req.method === 'POST') return json(res,await dependencies.check(false));
-      if (pathname === '/api/dependencies/yt-dlp/update' && req.method === 'POST') {
-        const result = await dependencies.installYtdlp();
+      if (pathname === '/api/dependencies/update-all' && req.method === 'POST') {
+        const result = await dependencies.installAll();
         healthCache = null;
         return json(res,result);
       }
@@ -400,7 +401,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
         }
         if(body.overlays!==undefined){
           let finish;const pending=new Promise(resolve=>{finish=resolve;});studio.pendingImports.add(pending);
-          try{values.overlays=await prepareOverlays(body.overlays,directory,runProcess,()=>toolsFor(store.data.settings).ffprobe,()=>shuttingDown);}finally{studio.pendingImports.delete(pending);finish();}
+          try{values.overlays=await prepareOverlays(body.overlays,directory,runProcess,()=>toolsFor(dependencies.tools(store.data.settings)).ffprobe,()=>shuttingDown);}finally{studio.pendingImports.delete(pending);finish();}
         }
         guardToolChange();
         store.update(s => { s.settings = {...s.settings,...values}; }); healthCache = null; return json(res, { ok: true });
@@ -437,7 +438,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
             const input=structuredClone(restored.data.settings.overlays);
             for(const key of ['top','bottom','image']){const data=payload.overlayAssets?.[input[key].asset];if(data)input[key].data=data;}
             // Use the portable probe even when restoring unavailable custom tool paths.
-            restored.data.settings.overlays=await prepareOverlays(input,directory,runProcess,()=>toolsFor({}).ffprobe,()=>shuttingDown);
+            restored.data.settings.overlays=await prepareOverlays(input,directory,runProcess,()=>toolsFor(dependencies.tools({})).ffprobe,()=>shuttingDown);
           }
           if(shuttingDown)throw new AppError('A aplicação está a encerrar.',503);
           if(!idle(pending))throw new AppError('Uma operação começou durante a leitura. Tente novamente.',409);
@@ -533,6 +534,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
     const p={store:profileStore,vault:profileVault};
     try {
       const toolSettings=()=>dependencies.tools(p.store.data.settings);
+      p.store.toolSettings=toolSettings;
       p.remoteSources=new RemoteSources({base,settings:toolSettings,execute:runProcess,...remoteOptions});
       p.studio=new Studio(p.store,p.vault,{remoteSources:p.remoteSources});
       p.feeds=new CaptureFeeds(p.studio,{clock});new LiveCapture(p.studio,{clock,...liveOptions});
@@ -633,7 +635,14 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
   return {server,handler,get studio(){return studio;},get store(){return store;},get downloads(){return downloads;},get notifications(){return notifications;},get updates(){return updates;},get recordings(){return recordings;},get feeds(){return feeds;},base,token,url:`${base}/?launch=${token}`,close};
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  createApplication({ port: Number(process.env.GO_STREAMS_PORT || 4317) }).then(app => {
+  const directory=process.env.GO_STREAMS_DATA||defaultDataDirectory(root);
+  const child=process.platform==='darwin'&&await handoff(directory,'Node.js',process.argv.slice(1));
+  if(child){
+    child.ref();
+    for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>child.kill(signal));
+    child.once('exit',code=>{process.exitCode=code??1;});
+  }else createApplication({ port: Number(process.env.GO_STREAMS_PORT || 4317) }).then(app => {
+    ready(directory);
     console.log(`Streamland: ${app.url}`);
     if (process.argv.includes('--open')) openBrowser(app.url,{directory:process.env.GO_STREAMS_DATA||defaultDataDirectory(root)});
     for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => app.close().then(() => process.exit(0)).catch(()=>{console.error('O encerramento terminou com falhas.');process.exitCode=1;}));
@@ -646,5 +655,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       }catch{}
     }
     const message=error.code === 'EADDRINUSE' ? 'O Streamland já está aberto ou a porta 4317 está ocupada.' : error.message;
-    console.error(message);if(process.argv.includes('--open'))await showStartupError(message).catch(()=>{});process.exitCode = 1; });
+    console.error(message);if(!process.env.STREAMLAND_ENGINE_TRIAL&&process.argv.includes('--open'))await showStartupError(message).catch(()=>{});process.exitCode = 1; });
 }

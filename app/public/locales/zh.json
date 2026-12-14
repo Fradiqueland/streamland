@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "yt-dlp 已更新。",
   "Verifique os componentes antes de atualizar.": "请在更新前检查组件。",
   "Estes componentes são atualizados com o instalador do Streamland.": "这些组件由 Streamland 安装程序更新。",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp 更新失败，已保留旧版本。请检查组件后重试。"
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp 更新失败，已保留旧版本。请检查组件后重试。",
+  "Atualizar tudo": "全部更新",
+  "A verificar e atualizar os componentes…": "正在检查并更新组件…",
+  "Componentes atualizados.": "组件已更新。",
+  "Reabra o Streamland para concluir a atualização.": "请重新打开 Streamland 以完成更新。",
+  "A atualização falhou. A versão anterior foi mantida.": "更新失败。已保留先前版本。"
 }

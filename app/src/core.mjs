@@ -252,7 +252,7 @@ export class Studio {
       const title = automatic ? metadata.title || media.title : media.title || metadata.title;
       return {...metadata, title};
     }
-    return probe(media.path,toolsFor(this.store.data.settings).ffprobe);
+    return probe(media.path,toolsFor(this.store.toolSettings?.()??this.store.data.settings).ffprobe);
   }
   saveLinks({urls, groupName, title, localCopy = false}) {
     if (this.closing) fail('A aplicação está a encerrar.', 409);
@@ -361,7 +361,7 @@ export class Studio {
   async importMediaBatch(paths, { convert = false } = {}) {
     if (this.closing) fail('A aplicação está a encerrar.', 409);
     if (!Array.isArray(paths) || paths.length < 1) fail('Selecione pelo menos um vídeo.');
-    const result = { imported: [], errors: [], conversionSuggested: [] }; const tools = toolsFor(this.store.data.settings);
+    const result = { imported: [], errors: [], conversionSuggested: [] }; const tools = toolsFor(this.store.toolSettings?.()??this.store.data.settings);
     for (const file of paths) {
       if (this.closing) break;
       let thumbnail;
@@ -732,7 +732,7 @@ export class Studio {
     let finishPreparation;const prepared=new Promise(resolve=>{finishPreparation=resolve;});this.pendingPreparations.add(prepared);
     try {
       const current = [];
-      const tools = toolsFor(this.store.data.settings);
+      const tools = toolsFor(this.store.toolSettings?.()??this.store.data.settings);
       const available = [];
       const probed = new Map();
       const remotePreview = preview && selected.media.some(m => m.source);
@@ -1170,7 +1170,7 @@ export class Studio {
     operation.done = new Promise(resolve => { operation.resolve = resolve; });
     this.pendingOperations.set(mediaId, operation);
     const folder = path.join(this.store.directory, normalize?'normalized':'converted');
-    const output = path.join(folder, `${mediaId}-${id()}.mp4`); const tools = toolsFor(this.store.data.settings);
+    const output = path.join(folder, `${mediaId}-${id()}.mp4`); const tools = toolsFor(this.store.toolSettings?.()??this.store.data.settings);
     try {
       fs.mkdirSync(folder, { recursive: true });
       const meta = await probe(media.path, tools.ffprobe);

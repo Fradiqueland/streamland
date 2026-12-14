@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "yt-dlp mis à jour.",
   "Verifique os componentes antes de atualizar.": "Vérifiez les composants avant la mise à jour.",
   "Estes componentes são atualizados com o instalador do Streamland.": "Ces composants sont mis à jour par le programme d’installation de Streamland.",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Échec de la mise à jour de yt-dlp. La version précédente est conservée. Vérifiez les composants et réessayez."
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Échec de la mise à jour de yt-dlp. La version précédente est conservée. Vérifiez les composants et réessayez.",
+  "Atualizar tudo": "Tout mettre à jour",
+  "A verificar e atualizar os componentes…": "Vérification et mise à jour des composants…",
+  "Componentes atualizados.": "Composants mis à jour.",
+  "Reabra o Streamland para concluir a atualização.": "Rouvrez Streamland pour terminer la mise à jour.",
+  "A atualização falhou. A versão anterior foi mantida.": "Échec de la mise à jour. La version précédente a été conservée."
 }

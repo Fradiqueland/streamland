@@ -47,9 +47,14 @@ jobs:
         if: runner.os == 'macOS'
         working-directory: app
         run: |
+          RUNNER_TOOL=darwin
           sudo /usr/sbin/installer -pkg "$RUNNER_TEMP/package/"*.pkg -target /
           root=/Applications/Streamland.app/Contents/Resources/app
           cmp src/ytdlp-update.mjs "$root/src/ytdlp-update.mjs"
+          cmp src/component-download.mjs "$root/src/component-download.mjs"
+          cmp src/dependency-check.mjs "$root/src/dependency-check.mjs"
+          diff --strip-trailing-cr src/component-store.cjs "$root/src/component-store.cjs"
+          test "$("$root/vendor/yt-dlp/$RUNNER_TOOL/yt-dlp" --ignore-config --version)" = "$(node -p "require('./vendor/yt-dlp/manifest.json').version")"
           cmp src/downloads.mjs "$root/src/downloads.mjs"
           node scripts/verify-mac-runtime.mjs /Applications/Streamland.app
           echo "$root/runtime/darwin-$(node -p process.arch)" >> "$GITHUB_PATH"
@@ -58,9 +63,14 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: app
         run: |
+          RUNNER_TOOL=linux
           tar -xzf "$RUNNER_TEMP/package/"*.tar.gz -C "$RUNNER_TEMP/package"
           root="$RUNNER_TEMP/package/Streamland/resources/app"
           cmp src/ytdlp-update.mjs "$root/src/ytdlp-update.mjs"
+          cmp src/component-download.mjs "$root/src/component-download.mjs"
+          cmp src/dependency-check.mjs "$root/src/dependency-check.mjs"
+          diff --strip-trailing-cr src/component-store.cjs "$root/src/component-store.cjs"
+          test "$("$root/vendor/yt-dlp/$RUNNER_TOOL/yt-dlp" --ignore-config --version)" = "$(node -p "require('./vendor/yt-dlp/manifest.json').version")"
           cmp src/downloads.mjs "$root/src/downloads.mjs"
           diff --strip-trailing-cr electron/main.cjs "$root/electron/main.cjs"
           echo "$root/runtime/linux-x64" >> "$GITHUB_PATH"
@@ -83,4 +93,4 @@ jobs:
         working-directory: app
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          node --test --test-concurrency=1 test/ui-api.test.mjs test/ytdlp-update.test.mjs test/migration-integration.test.mjs
+          node --test --test-concurrency=1 test/ui-api.test.mjs test/ytdlp-update.test.mjs test/component-update.test.mjs test/migration-integration.test.mjs

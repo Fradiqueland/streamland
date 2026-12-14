@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "yt-dlp আপডেট করা হয়েছে।",
   "Verifique os componentes antes de atualizar.": "আপডেটের আগে উপাদানগুলি যাচাই করুন।",
   "Estes componentes são atualizados com o instalador do Streamland.": "Streamland ইনস্টলার এই উপাদানগুলি আপডেট করে।",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp আপডেট হয়নি। আগের সংস্করণ রাখা হয়েছে। উপাদানগুলি যাচাই করে আবার চেষ্টা করুন।"
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp আপডেট হয়নি। আগের সংস্করণ রাখা হয়েছে। উপাদানগুলি যাচাই করে আবার চেষ্টা করুন।",
+  "Atualizar tudo": "সব আপডেট করুন",
+  "A verificar e atualizar os componentes…": "উপাদান যাচাই ও আপডেট করা হচ্ছে…",
+  "Componentes atualizados.": "উপাদান আপডেট হয়েছে।",
+  "Reabra o Streamland para concluir a atualização.": "আপডেট সম্পূর্ণ করতে Streamland আবার খুলুন।",
+  "A atualização falhou. A versão anterior foi mantida.": "আপডেট ব্যর্থ হয়েছে। আগের সংস্করণ রাখা হয়েছে।"
 }

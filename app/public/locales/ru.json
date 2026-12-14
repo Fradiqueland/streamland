@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "yt-dlp обновлён.",
   "Verifique os componentes antes de atualizar.": "Проверьте компоненты перед обновлением.",
   "Estes componentes são atualizados com o instalador do Streamland.": "Эти компоненты обновляются установщиком Streamland.",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Не удалось обновить yt-dlp. Прежняя версия сохранена. Проверьте компоненты и повторите попытку."
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Не удалось обновить yt-dlp. Прежняя версия сохранена. Проверьте компоненты и повторите попытку.",
+  "Atualizar tudo": "Обновить всё",
+  "A verificar e atualizar os componentes…": "Проверка и обновление компонентов…",
+  "Componentes atualizados.": "Компоненты обновлены.",
+  "Reabra o Streamland para concluir a atualização.": "Перезапустите Streamland, чтобы завершить обновление.",
+  "A atualização falhou. A versão anterior foi mantida.": "Сбой обновления. Сохранена предыдущая версия."
 }

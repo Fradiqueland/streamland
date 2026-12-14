@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "تم تحديث yt-dlp.",
   "Verifique os componentes antes de atualizar.": "تحقّق من المكونات قبل التحديث.",
   "Estes componentes são atualizados com o instalador do Streamland.": "يحدّث مثبّت Streamland هذه المكونات.",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "تعذّر تحديث yt-dlp. احتُفظ بالإصدار السابق. تحقّق من المكونات وأعد المحاولة."
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "تعذّر تحديث yt-dlp. احتُفظ بالإصدار السابق. تحقّق من المكونات وأعد المحاولة.",
+  "Atualizar tudo": "تحديث الكل",
+  "A verificar e atualizar os componentes…": "جارٍ التحقق من المكوّنات وتحديثها…",
+  "Componentes atualizados.": "تم تحديث المكوّنات.",
+  "Reabra o Streamland para concluir a atualização.": "أعد فتح Streamland لإكمال التحديث.",
+  "A atualização falhou. A versão anterior foi mantida.": "فشل التحديث. تم الاحتفاظ بالإصدار السابق."
 }

@@ -5,26 +5,9 @@ import {AppError} from './errors.mjs';
 import {YtdlpUpdate} from './ytdlp-update.mjs';
 
 const appRoot = fileURLToPath(new URL('../',import.meta.url));
-const projects = {
-  Electron:'electron/electron',
-  'FFmpeg / FFprobe':'GyanD/codexffmpeg',
-  'yt-dlp':'yt-dlp/yt-dlp'
-};
-
-function versionParts(value) {
-  if (typeof value !== 'string' || !/^v?\d{1,6}(?:\.\d{1,6}){1,3}$/.test(value)) return null;
-  return value.replace(/^v/,'').split('.').map(Number);
-}
-
-function later(candidate, current) {
-  const x = versionParts(candidate), y = versionParts(current);
-  if (!x || !y) throw Error('Invalid component version');
-  for (let i=0; i<Math.max(x.length,y.length); i++) {
-    const diff = (x[i] || 0) - (y[i] || 0);
-    if (diff) return diff > 0;
-  }
-  return false;
-}
+import crypto from 'node:crypto';
+import {release,stage} from './component-download.mjs';
+import {ComponentStore,treeHash,later} from './component-store.cjs';
 
 export function bundledVersions({root=appRoot,platform=process.platform,arch=process.arch,versions=process.versions}={}) {
   const runtime = path.join(root,'runtime',platform+'-'+arch,'manifest.json');
@@ -39,76 +22,75 @@ export function bundledVersions({root=appRoot,platform=process.platform,arch=pro
   };
 }
 
-async function releaseInfo(name,fetcher,signal) {
-  const node = name === 'Node.js';
-  const url = node ? 'https://nodejs.org/dist/index.json' :
-    'https://api.github.com/repos/'+projects[name]+'/releases/latest';
-  const response = await fetcher(url,{signal,redirect:'error',headers:{
-    'User-Agent':'Streamland-dependency-check',accept:'application/json'
-  }});
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw Error('Version service unavailable');
-  }
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    size += chunk.length;
-    if (size > 4*1024*1024) throw Error('Unexpected release metadata size');
-    chunks.push(Buffer.from(chunk));
-  }
-  const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if (!node && (data.prerelease || data.draft)) throw Error('Unstable release');
-  return data;
-}
-
-async function latest(name,current,fetcher,signal) {
-  const data = await releaseInfo(name,fetcher,signal);
-  const node = name === 'Node.js';
-  const candidate = node
-    ? data.find(entry => entry.lts && entry.version.startsWith('v'+current.split('.')[0]+'.'))?.version
-    : data.tag_name;
-  const outdated = later(candidate,current);
-  return {name,current,latest:candidate.replace(/^v/,''),outdated};
-}
-
-// Startup only reads release metadata. Installing yt-dlp requires an explicit action.
 export class DependencyChecks {
-  constructor({versions=bundledVersions(),fetcher=fetch,directory,...options}={}) {
-    this.versions = {...versions};
-    this.updater = new YtdlpUpdate(directory,options);
-    const installed = this.updater.installed();
-    if (installed && versions['yt-dlp'] && later(installed.version,versions['yt-dlp'])) {
-      this.file = installed.file;
-      this.versions['yt-dlp'] = installed.version;
+  constructor({versions=bundledVersions(),fetcher=fetch,directory,platform=process.platform,arch=process.arch,execute}={}) {
+    this.versions={...versions};
+    this.store=new ComponentStore(directory,platform,arch);
+    this.options={platform,arch,execute};
+    this.fetcher=fetcher;
+    this.controller=new AbortController();
+    this.state={status:'idle',components:[],restartRequired:false};
+    const legacy=new YtdlpUpdate(directory,this.options).installed();
+    if(legacy&&versions['yt-dlp']&&later(legacy.version,versions['yt-dlp'])){
+      this.versions['yt-dlp']=legacy.version;
+      this.legacy=legacy.file;
     }
-    this.fetcher = fetcher;
-    this.state = {status:'idle',components:[]};
-    this.controller = new AbortController();
+    this.managed=new Set();
+    this.activate();
   }
-  tools(settings) {
-    return this.file && !settings.ytdlp ? {...settings,ytdlp:this.file} : settings;
+  activate(){
+    for(const [name,entry] of Object.entries(this.store.current)){
+      if(!this.versions[name]||!later(entry.version,this.versions[name]))continue;
+      this.versions[name]=entry.version;
+      this.managed.add(name);
+      if(name==='Electron'||name==='Node.js')this.state.restartRequired=true;
+    }
   }
-  async installYtdlp() {
-    if (this.installing || this.pending || this.controller.signal.aborted) throw new AppError('Aguarde a operação de atualização terminar.',409);
-    const item = this.state.components.find(c=>c.name==='yt-dlp' && c.outdated);
-    if (!item) throw new AppError('Verifique os componentes antes de atualizar.',409);
+  tools(settings){
+    const result={...settings};
+    const media='FFmpeg / FFprobe';
+    if(this.managed.has(media)){
+      for(const tool of ['ffmpeg','ffprobe'])result[tool]||=this.store.file(media,tool);
+    }
+    if(this.managed.has('yt-dlp'))result.ytdlp||=this.store.file('yt-dlp','yt-dlp');
+    else if(this.legacy)result.ytdlp||=this.legacy;
+    return result;
+  }
+  async installAll(){
+    if(this.installing||this.pending||this.controller.signal.aborted)throw new AppError('Aguarde a operação de atualização terminar.',409);
+    const items=this.state.components.filter(item=>item.outdated);
+    if(!items.length||this.state.status!=='checked'||!this.store.root)throw new AppError('Verifique os componentes antes de atualizar.',409);
     clearTimeout(this.timer);
-    const status = this.state.status;
-    this.state.status = 'updating';
-    const signal = AbortSignal.any([this.controller.signal,AbortSignal.timeout(180000)]);
-    this.installing = (async()=>{
-      const release = await releaseInfo('yt-dlp',this.fetcher,signal);
-      if (release.tag_name !== item.latest || !later(release.tag_name,this.versions['yt-dlp'])) throw Error('Release changed');
-      const {file,version} = await this.updater.install(release,this.fetcher,signal);
-      this.versions['yt-dlp'] = version;
-      this.file = file;
-      Object.assign(item,{current:version,outdated:false});
-      return {version};
-    })();
-    try { return await this.installing; }
-    catch { throw new AppError('Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.'); }
-    finally { this.state.status = status; this.installing = null; }
+    this.state.status='updating';
+    const signal=AbortSignal.any([this.controller.signal,AbortSignal.timeout(900000)]);
+    this.installing=this.transaction(items,{...this.options,fetcher:this.fetcher,signal});
+    try{return await this.installing;}
+    catch{throw new AppError('A atualização falhou. A versão anterior foi mantida.');}
+    finally{this.state.status='checked';this.installing=null;}
+  }
+  async transaction(items,options){
+    const {store}=this,created=[],next={...store.current};
+    await fs.promises.mkdir(store.root,{recursive:true,mode:0o700});
+    try{
+      for(const {name,current,latest} of items){
+        const info=await release(name,current,options);
+        if(info.version!==latest||!later(latest,this.versions[name]))throw Error('Release changed');
+        const id=crypto.randomUUID(),dir=path.join(store.root,id);
+        await fs.promises.mkdir(dir,{mode:0o700});
+        created.push(dir);
+        await stage(name,info,dir,options);
+        next[name]={id,version:latest,hash:treeHash(dir)};
+      }
+      store.verify(next);
+      options.signal.throwIfAborted();
+      store.save(next,store.current);
+    }catch(error){
+      await Promise.all(created.map(dir=>fs.promises.rm(dir,{recursive:true,force:true}).catch(()=>{})));
+      throw error;
+    }
+    this.activate();
+    for(const item of items)Object.assign(item,{current:item.latest,outdated:false});
+    return {updated:items.map(item=>item.name),restartRequired:this.state.restartRequired};
   }
   check(retry=true) {
     if (this.installing) return Promise.resolve(this.state);
@@ -119,14 +101,15 @@ export class DependencyChecks {
     const signal = AbortSignal.any([this.controller.signal,AbortSignal.timeout(12000)]);
     this.pending = Promise.all(Object.entries(this.versions).map(async ([name,current])=>{
       try {
-        return await latest(name,current,this.fetcher,signal);
+        const {version}=await release(name,current,{...this.options,fetcher:this.fetcher,signal});
+        return {name,current,latest:version,outdated:later(version,current)};
       } catch {
         return {name,current,unavailable:true};
       }
     })).then(components=>{
       if (this.controller.signal.aborted) return this.state;
       const partial = components.some(item=>item.unavailable);
-      this.state = {status:partial?'partial':'checked',components};
+      this.state = {...this.state,status:partial?'partial':'checked',components};
       if (partial && retry) {
         this.timer = setTimeout(()=>this.check(false),60000);
         this.timer.unref?.();

@@ -66,7 +66,7 @@ export class LocalRecordings {
    // branded; the studio's independent recording gets the same image once.
    if(!feedId&&context==='live')appendProgramOutput(args,encoding);else args.push(...encoding);
    args.push('-f','matroska','-n',path.join(destination,id+'.part'));
-   return this.studio.spawnProcess(toolsFor(this.studio.store.data.settings).ffmpeg,args,{shell:false,windowsHide:true,stdio:['pipe','ignore','pipe']});
+   return this.studio.spawnProcess(toolsFor(this.studio.store.toolSettings?.()??this.studio.store.data.settings).ffmpeg,args,{shell:false,windowsHide:true,stdio:['pipe','ignore','pipe']});
    };
    child=!feedId&&kind==='video'?new WebmEncoder(launch):launch();
   }
@@ -144,7 +144,7 @@ export class LocalRecordings {
     if(record?.error)throw Error(record.error);
     if(!fs.statSync(part).size)throw Error('Empty recording');
     // Rewrites the WebM index and duration so the completed recording can be sought.
-    await this.execute(toolsFor(this.studio.store.data.settings).ffmpeg,['-hide_banner','-loglevel','error','-nostdin','-protocol_whitelist','file,pipe','-f',item.format==='webm'?'webm':'matroska','-i',part,...(item.kind==='audio'?['-map','0:a:0','-vn']:['-map','0:v:0','-map','0:a:0?']),'-c','copy',...(item.format!=='webm'?['-movflags','+faststart']:[]),'-f',item.format==='m4a'?'ipod':item.format,'-y',output],{timeout:120000});
+    await this.execute(toolsFor(this.studio.store.toolSettings?.()??this.studio.store.data.settings).ffmpeg,['-hide_banner','-loglevel','error','-nostdin','-protocol_whitelist','file,pipe','-f',item.format==='webm'?'webm':'matroska','-i',part,...(item.kind==='audio'?['-map','0:a:0','-vn']:['-map','0:v:0','-map','0:a:0?']),'-c','copy',...(item.format!=='webm'?['-movflags','+faststart']:[]),'-f',item.format==='m4a'?'ipod':item.format,'-y',output],{timeout:120000});
     item.bytes=fs.statSync(output).size;item.status='completed';item.error='';item.ended=new Date().toISOString();
     // Commit the downloadable metadata before removing the recovery source.
     // If persisting completion fails, retry still has the original .part file.

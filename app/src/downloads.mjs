@@ -120,7 +120,7 @@ export class Downloads {
       break;
     }
     if (this.closing) throw new AppError('A aplicação está a encerrar.');
-    const metadata = await probe(entry.path, toolsFor(this.store.data.settings).ffprobe);
+    const metadata = await probe(entry.path, toolsFor(this.settings()).ffprobe);
     return {...metadata,title:entry.title,thumbnail:false};
   }
   async pickDirectory(picker) {
@@ -181,7 +181,7 @@ export class Downloads {
     clearTimeout(op.timer);this.update(id,{status:'validating'});
     const output = path.join(op.directory,'video.mp4');
     if (!fs.existsSync(output)) return this.complete(id,op,'error','O download não produziu um vídeo MP4.');
-    const tools=toolsFor(this.store.data.settings);let metadata;
+    const tools=toolsFor(this.settings());let metadata;
     try{metadata=await probe(output,tools.ffprobe);}catch{return this.complete(id,op,'error','O ficheiro descarregado não contém um vídeo válido.');}
     if(op.cancelled||this.closing)return this.complete(id,op,'cancelled','');
     const title = op.title || op.fallbackTitle;

@@ -435,19 +435,9 @@ async function showOtherVersions() {
 
 function componentAction() {
   const check=state.dependencyStatus;
-  if(check?.status==='updating')return `<strong role="status">${tr('A atualizar o yt-dlp…')}</strong>`;
-  if(check?.components.some(item=>item.name==='yt-dlp' && item.outdated)){
-    return btn('update-ytdlp',tr('Atualizar o yt-dlp'),'primary','',check.status==='checking');
-  }
-  const update = state.updateStatus;
-  if (update?.state === 'downloaded') {
-    return `<a href="#settings" class="secondary">${tr('Pacote guardado em')} ${esc(update.package)}</a>`;
-  }
-  if (update?.state === 'downloading') return `<strong>${Number(update.progress)||0}%</strong>`;
-  if (update?.release?.available && update.state !== 'error') {
-    return btn('download-update',tr('Clique para atualizar o Streamland')+' '+esc(update.release.version));
-  }
-  return `<span>${tr('Estes componentes são atualizados com o instalador do Streamland.')}</span>`;
+  if(check.status==='updating')return `<strong role="status">${tr('A verificar e atualizar os componentes…')}</strong>`;
+  if(check.status==='partial')return btn('check-components',tr('Verificar componentes'),'secondary');
+  return btn('update-all',tr('Atualizar tudo'),'primary','',check.status!=='checked');
 }
 function componentList(items) {
   return items.map(item => {
@@ -460,9 +450,10 @@ function updateComponentNotice() {
   if (!banner) return;
   const items = state.dependencyStatus?.components.filter(item=>item.outdated) || [];
   const key = JSON.stringify(items);
-  banner.hidden = !items.length || key === dismissedComponents;
+  const restart=state.dependencyStatus?.restartRequired;
+  banner.hidden = (!items.length && !restart) || key === dismissedComponents;
   if (banner.hidden) return;
-  const content = `<strong>${tr('Há componentes desatualizados.')}</strong>
+  const content = !items.length ? `<strong>${tr('Reabra o Streamland para concluir a atualização.')}</strong> ${btn('dismiss-components',tr('Mais tarde'),'secondary')}` : `<strong>${tr('Há componentes desatualizados.')}</strong>
     <ul>${componentList(items)}</ul><div class="actions">${componentAction()}${btn('dismiss-components',tr('Mais tarde'),'secondary')}</div>`;
   if (banner.dataset.rendered !== content) {
     banner.innerHTML = content;
@@ -478,8 +469,9 @@ function componentPanel() {
     <p>${tr('Componentes incluídos verificados ao abrir a aplicação.')}</p>
     <small>${tr('Versão instalada')} → ${tr('Versão publicada')}</small>
     <ul>${componentList(check.components)}</ul>
-    <div class="actions">${btn('check-components',tr('Verificar componentes'),'secondary')}
-    ${check.status==='checking'?tr('A verificar versões…'):outdated?componentAction():''}</div>
+    ${check.restartRequired?`<p>${tr('Reabra o Streamland para concluir a atualização.')}</p>`:''}
+    <div class="actions">${btn('check-components',tr('Verificar componentes'),'secondary','',['checking','updating'].includes(check.status))}
+    ${check.status==='checking'?tr('A verificar versões…'):outdated&&check.status!=='partial'?componentAction():''}</div>
   </section>`;
 }
 function transmissionDiagnostics() {
@@ -1000,11 +992,12 @@ document.addEventListener('click', async event => {
       await api('/api/dependencies/check',{});
       await refresh();
     }
-    else if (action === 'update-ytdlp') {
-      toast(tr('A atualizar o yt-dlp…'));
+    else if (action === 'update-all') {
+      toast(tr('A verificar e atualizar os componentes…'));
       try {
-        const {version}=await api('/api/dependencies/yt-dlp/update',{});
-        toast(tr('yt-dlp atualizado.')+' '+version);
+        const {restartRequired}=await api('/api/dependencies/update-all',{});
+        dismissedComponents=null;
+        toast(restartRequired?tr('Reabra o Streamland para concluir a atualização.'):tr('Componentes atualizados.'));
         health=await api('/api/health');
         showHealth();
       } finally { await refresh(); }

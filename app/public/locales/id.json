@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "yt-dlp diperbarui.",
   "Verifique os componentes antes de atualizar.": "Periksa komponen sebelum memperbarui.",
   "Estes componentes são atualizados com o instalador do Streamland.": "Komponen ini diperbarui oleh penginstal Streamland.",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Gagal memperbarui yt-dlp. Versi sebelumnya dipertahankan. Periksa komponen dan coba lagi."
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Gagal memperbarui yt-dlp. Versi sebelumnya dipertahankan. Periksa komponen dan coba lagi.",
+  "Atualizar tudo": "Perbarui semua",
+  "A verificar e atualizar os componentes…": "Memeriksa dan memperbarui komponen…",
+  "Componentes atualizados.": "Komponen diperbarui.",
+  "Reabra o Streamland para concluir a atualização.": "Buka kembali Streamland untuk menyelesaikan pembaruan.",
+  "A atualização falhou. A versão anterior foi mantida.": "Pembaruan gagal. Versi sebelumnya dipertahankan."
 }

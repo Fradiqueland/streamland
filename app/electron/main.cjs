@@ -20,7 +20,7 @@ function desktopPaths() {
     return userPaths(local, process.env.GO_STREAMS_DATA);
   }
   const state = portable
-    ? path.join(path.dirname(process.execPath), 'Streamland-data')
+    ? path.resolve(__dirname, '../../..', 'Streamland-data')
     : path.join(app.getPath('appData'), 'Streamland');
   return {state, data:path.join(state, 'data'), host:path.join(state, 'electron-host')};
 }
@@ -31,8 +31,23 @@ app.setPath('userData', paths.host);
 app.setPath('sessionData', paths.host);
 let window,backend,requestQuit,quitting=false,quitRequests=0,rendererGone=false,quitErrorVisible=false,smokeCloseFixture;
 const smoke=process.env.GO_STREAMS_ELECTRON_SMOKE==='1'&&Boolean(process.env.GO_STREAMS_DATA);
-if(!app.requestSingleInstanceLock())app.quit();
-else{
+const engines=require('../src/component-store.cjs');
+boot();
+function boot(fallback=false){
+ if(!app.requestSingleInstanceLock()){app.quit();return;}
+ const trial=!fallback&&engines.handoff(paths.data,'Electron',[path.resolve(__dirname,'..')]);
+ if(trial){
+  app.releaseSingleInstanceLock();
+  trial.then(child=>{
+   if(!child)return boot(true);
+   // Keep the original desktop process alive for the lifetime of the child.
+   // Some desktop sessions terminate the whole process group when it exits.
+   if(child.exitCode!==null)return app.exit(child.exitCode);
+   child.ref();
+   child.once('exit',code=>app.exit(code??1));
+  }).catch(fail);
+  return;
+ }
  app.on('second-instance',()=>activateWindow(window));
  app.on('before-quit',event=>{if(!quitting){event.preventDefault();if(requestQuit)void requestQuit().catch(reportQuitFailure);else{quitting=true;app.quit();}}});
  app.on('window-all-closed',()=>{if(!quitting&&requestQuit)void requestQuit().catch(reportQuitFailure);});
@@ -106,6 +121,14 @@ async function start(){
  backend.server.on('close',()=>{if(!quitting&&!quitRequests)void finish();});
  window.once('ready-to-show',()=>{if(!smoke)activateWindow(window);});
  await window.loadURL(backend.url);
+ if(process.env.STREAMLAND_ENGINE_TRIAL){
+  const deadline=Date.now()+20000;
+  while(!await window.webContents.executeJavaScript("Boolean(document.querySelector('#content h1'))")){
+   if(Date.now()>deadline)throw Error('Updated interface unavailable');
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+ }
+ engines.ready(paths.data);
  if(smoke)await smokeCheck(browserSession);
 }
 async function interfaceLanguage(){
@@ -241,7 +264,7 @@ async function verifySmokeWindowClose(){
 async function fail(error){
  const message=error.code==='EADDRINUSE'?'Close the previous Streamland before opening the Electron edition. Its projects and sessions have been preserved.':String(error.message||error);
  if(smoke){fs.mkdirSync(paths.data,{recursive:true});fs.writeFileSync(path.join(paths.data,'electron-smoke-error.txt'),message);}
- else dialog.showErrorBox('Streamland',message);
+ else if(!process.env.STREAMLAND_ENGINE_TRIAL)dialog.showErrorBox('Streamland',message);
  quitting=true;await backend?.close().catch(()=>{});app.exit(1);
 }
 async function reportQuitFailure(error){

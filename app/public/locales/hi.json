@@ -739,5 +739,10 @@
   "yt-dlp atualizado.": "yt-dlp अपडेट हुआ।",
   "Verifique os componentes antes de atualizar.": "अपडेट करने से पहले घटक जाँचें।",
   "Estes componentes são atualizados com o instalador do Streamland.": "ये घटक Streamland इंस्टॉलर से अपडेट होते हैं।",
-  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp अपडेट नहीं हुआ। पिछला संस्करण रखा गया है। घटक जाँचकर फिर कोशिश करें।"
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp अपडेट नहीं हुआ। पिछला संस्करण रखा गया है। घटक जाँचकर फिर कोशिश करें।",
+  "Atualizar tudo": "सभी अपडेट करें",
+  "A verificar e atualizar os componentes…": "घटकों की जाँच और अपडेट जारी है…",
+  "Componentes atualizados.": "घटक अपडेट हो गए।",
+  "Reabra o Streamland para concluir a atualização.": "अपडेट पूरा करने के लिए Streamland दोबारा खोलें।",
+  "A atualização falhou. A versão anterior foi mantida.": "अपडेट विफल रहा। पिछला संस्करण रखा गया है।"
 }

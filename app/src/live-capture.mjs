@@ -39,7 +39,7 @@ export class LiveCapture {
     const limit = operationSettings(studio.store.data.settings).maxConcurrent;
     if (limit && [...studio.jobs.values()].filter(j => !j.ended).length + channels.length > limit) fail(`The configured simultaneous stream limit is ${limit}.`, 409);
     // Validate all credentials and tools before reserving or starting any worker.
-    const command = toolsFor(studio.store.data.settings).ffmpeg;
+    const command = toolsFor(studio.store.toolSettings?.()??studio.store.data.settings).ffmpeg;
     const keys = channels.map(c => studio.automaticDestination(c) ? null : studio.vault.decrypt(c.secret));
     const encoded = encodingArgs({...studio.store.data.settings.encoding, copy:false, aspect:input.aspect, fps:30, videoBitrate:input.quality === '1080p' ? 4500 : 2500}, input.quality, [{audio:{}}]);
     const session = {id:crypto.randomUUID(), feedId:input.feedId||null, jobs:[], sequence:0, receiving:false, lastInput:Date.now(), stopped:false};
