@@ -434,6 +434,11 @@ async function showOtherVersions() {
 }
 
 function componentAction() {
+  const check=state.dependencyStatus;
+  if(check?.status==='updating')return `<strong role="status">${tr('A atualizar o yt-dlp…')}</strong>`;
+  if(check?.components.some(item=>item.name==='yt-dlp' && item.outdated)){
+    return btn('update-ytdlp',tr('Atualizar o yt-dlp'),'primary','',check.status==='checking');
+  }
   const update = state.updateStatus;
   if (update?.state === 'downloaded') {
     return `<a href="#settings" class="secondary">${tr('Pacote guardado em')} ${esc(update.package)}</a>`;
@@ -442,8 +447,7 @@ function componentAction() {
   if (update?.release?.available && update.state !== 'error') {
     return btn('download-update',tr('Clique para atualizar o Streamland')+' '+esc(update.release.version));
   }
-  return `<span>${tr('Verifique se já existe um instalador mais recente com estes componentes.')}</span>
-    <a class="primary" target="_blank" rel="noopener noreferrer" href="https://fradiqueland.antoniofradique.net/streamland-live-streaming-software/">${tr('Clique para atualizar o Streamland')}</a>`;
+  return `<span>${tr('Estes componentes são atualizados com o instalador do Streamland.')}</span>`;
 }
 function componentList(items) {
   return items.map(item => {
@@ -961,6 +965,7 @@ document.addEventListener('click', async event => {
     else if(action==='job-settings')jobSettings(id);
     else if(action==='job-queue')queueForm(id);
     else if(action==='download-import'){await api(`/api/downloads/${id}/import`,{});await refresh();toast(tr("Vídeo adicionado à biblioteca."));}
+    else if(action==='reveal-download')await api(`/api/downloads/${id}/reveal`,{});
     else if(action==='preview-download')dialog(tr("Vídeo descarregado"),`<video class="video-player" controls autoplay src="/api/downloads/${id}/media"></video>`);
     else if(action==='single-live')liveForm(false,null,'video',id);
     else if(action==='playlist-live')liveForm(false,null,'playlist',id);
@@ -995,6 +1000,15 @@ document.addEventListener('click', async event => {
       await api('/api/dependencies/check',{});
       await refresh();
     }
+    else if (action === 'update-ytdlp') {
+      toast(tr('A atualizar o yt-dlp…'));
+      try {
+        const {version}=await api('/api/dependencies/yt-dlp/update',{});
+        toast(tr('yt-dlp atualizado.')+' '+version);
+        health=await api('/api/health');
+        showHealth();
+      } finally { await refresh(); }
+    }
     else if(action==='check-updates'){await api('/api/updates/check',{});await refresh();}
     else if(action==='download-update'){toast(tr("A descarregar e verificar o pacote."));await api('/api/updates/download',{});await refresh();toast(tr("Pacote verificado e guardado."));}
     else if(action==='migration-export'||action==='migration-restore'){
@@ -1011,7 +1025,43 @@ document.addEventListener('click', async event => {
       }, { submit: tr("Importar projeto") });
     }
     else if (action === 'download-new') {
-      dialog(tr("Descarregar vídeo"), `<label>${tr("URL do vídeo no YouTube")}<input type="url" name="url" placeholder="https://www.youtube.com/watch?v=..." required></label><label class="check"><input type="checkbox" name="addToLibrary"> ${tr("Adicionar automaticamente à biblioteca")}</label><p class="form-hint">${tr("Um vídeo por download. Os ficheiros ficam em Ferramentas. Pode vê-los e adicioná-los à biblioteca quando quiser.")}</p>`, async form => {await api('/api/downloads',{url:form.get('url'),addToLibrary:form.has('addToLibrary')});toast(tr("Download iniciado."));navigate('tools');},{submit:tr('Descarregar')});
+      let directory = state.downloadDirectory || '';
+      dialog(tr("Descarregar vídeo"), `
+        <label>${tr("URL do vídeo no YouTube")}<input type="url" name="url" placeholder="https://www.youtube.com/watch?v=..." required></label>
+        <div class="download-destination">
+          <label>${tr("Pasta de downloads")}<input id="download-directory" dir="ltr" readonly placeholder="${tr('Pasta do Streamland')}"></label>
+          <div class="actions">
+            <button type="button" class="secondary small" id="download-pick">${tr("Escolher pasta")}</button>
+            <button type="button" class="text-button small" id="download-reset">${tr("Usar pasta do Streamland")}</button>
+          </div>
+          <p class="form-hint">${tr("A pasta escolhida será usada nos próximos downloads.")}</p>
+        </div>
+        <label class="check"><input type="checkbox" name="addToLibrary"> ${tr("Adicionar automaticamente à biblioteca")}</label>
+      `, async form => {
+        await api('/api/downloads',{url:form.get('url'),directory,addToLibrary:form.has('addToLibrary')});
+        toast(tr("Download iniciado."));navigate('tools');
+      },{submit:tr('Descarregar')});
+      const field=$('#download-directory'),pick=$('#download-pick'),reset=$('#download-reset');
+      const modal=$('#modal-form'),submit=$('.dialog-actions .primary',modal),errorBox=$('.form-error',modal);
+      function setDirectory(value) {
+        directory=value;
+        field.value=value;
+        field.title=value;
+        field.scrollLeft=field.scrollWidth;
+        reset.hidden=!value;
+        errorBox.hidden=true;
+      }
+      setDirectory(directory);
+      reset.onclick=()=>setDirectory('');
+      pick.onclick=async()=>{
+        pick.disabled=reset.disabled=submit.disabled=true;
+        try {
+          const choice=await api('/api/downloads/pick-directory',{});
+          if(choice.directory!==null && modal===$('#modal-form'))setDirectory(choice.directory);
+        } catch(error) {
+          errorBox.textContent=error.message;errorBox.hidden=false;
+        } finally { pick.disabled=reset.disabled=submit.disabled=false; }
+      };
     }
     else if(action==='retry-download'){
       const download=(state.downloads||[]).find(d=>d.id===id);

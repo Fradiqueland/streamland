@@ -725,5 +725,19 @@
   "Verificar componentes": "检查组件",
   "Versão instalada": "已安装版本",
   "Versão publicada": "已发布版本",
-  "Outras versões": "其他版本"
+  "Outras versões": "其他版本",
+  "Pasta de downloads": "下载文件夹",
+  "Mostrar na pasta": "在文件夹中显示",
+  "Pasta do Streamland": "Streamland 文件夹",
+  "Usar pasta do Streamland": "使用 Streamland 文件夹",
+  "A pasta escolhida será usada nos próximos downloads.": "以后的下载将保存在此文件夹中。",
+  "O ficheiro de vídeo já não está nesta pasta.": "视频文件已不在此文件夹中。",
+  "Não foi possível abrir a pasta do vídeo.": "无法打开视频文件夹。",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "无法保存视频。请选择其他文件夹或检查可用空间和权限。",
+  "Atualizar o yt-dlp": "更新 yt-dlp",
+  "A atualizar o yt-dlp…": "正在更新 yt-dlp…",
+  "yt-dlp atualizado.": "yt-dlp 已更新。",
+  "Verifique os componentes antes de atualizar.": "请在更新前检查组件。",
+  "Estes componentes são atualizados com o instalador do Streamland.": "这些组件由 Streamland 安装程序更新。",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp 更新失败，已保留旧版本。请检查组件后重试。"
 }

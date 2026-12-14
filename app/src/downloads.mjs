@@ -9,6 +9,49 @@ import { AppError } from './errors.mjs';
 import { stopProcessTree, spawnOwnedTool } from './processes.mjs';
 import {probe,toolsFor,runProcess} from './core.mjs';
 
+const folderError = 'Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.';
+
+function writableDirectory(directory) {
+  try {
+    if (typeof directory !== 'string' || !path.isAbsolute(directory) || /[\x00-\x1f]/.test(directory)) throw Error();
+    if (!fs.statSync(directory).isDirectory()) throw Error();
+    fs.accessSync(directory, fs.constants.W_OK);
+    return fs.realpathSync(directory);
+  } catch { throw new AppError(folderError); }
+}
+
+export function downloadName(title, fallback) {
+  let name = (title || '').replace(/[<>:"/\\|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/\s+/g,' ').trim().replace(/\.mp4$/i,'').replace(/[. ]+$/,'');
+  if (!name || !name.replace(/\./g,'')) return fallback;
+  if (/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\s*\.|$)/i.test(name)) name = '_' + name;
+  // Leave room for a numbered suffix and extension, without splitting Unicode characters.
+  let stem = '';
+  for (const char of name) {
+    if (Buffer.byteLength(stem + char) > 240) break;
+    stem += char;
+  }
+  return stem.replace(/[. ]+$/,'') || fallback;
+}
+
+async function saveVideo(source, directory, stem) {
+  // Never replace an existing file, even when two downloads finish together.
+  for (let n = 1; n <= 9999; n++) {
+    const file = path.join(directory, stem + (n === 1 ? '' : ' (' + n + ')') + '.mp4');
+    if (file === source) return source;
+    try {
+      try { await fs.promises.link(source, file); }
+      catch (error) {
+        if (error.code === 'EEXIST') throw error;
+        // Different volumes and some removable drives do not support hard links.
+        await fs.promises.copyFile(source, file, fs.constants.COPYFILE_EXCL);
+      }
+      return file;
+    } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
+  throw new AppError(folderError);
+}
+
 export function videoUrl(value) {
   let url; try { url = new URL(value); } catch { throw new AppError('Introduza um URL de vídeo válido.'); }
   if (url.protocol !== 'https:' || url.username || url.password || url.port || !['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be'].includes(url.hostname)) throw new AppError('Utilize uma ligação HTTPS de um vídeo do YouTube.');
@@ -17,7 +60,8 @@ export function videoUrl(value) {
   return `https://www.youtube.com/watch?v=${id}`;
 }
 export class Downloads {
-  constructor(studio, { spawnProcess = spawn } = {}) {
+  constructor(studio, { spawnProcess = spawn, settings = () => studio.store.data.settings } = {}) {
+    this.settings = settings;
     this.studio = studio; this.store = studio.store; this.spawn = spawnProcess; this.active = new Map(); this.closing = false; this.manualImports=new Map();
     this.store.update(s => {
       s.downloads ||= [];
@@ -79,23 +123,34 @@ export class Downloads {
     const metadata = await probe(entry.path, toolsFor(this.store.data.settings).ffprobe);
     return {...metadata,title:entry.title,thumbnail:false};
   }
+  async pickDirectory(picker) {
+    const initial = this.selectedDirectory || this.store.data.downloadDirectory || '';
+    const directory = await picker({kind:'downloads', directory:fs.existsSync(initial) ? initial : ''});
+    if (directory === null) return null;
+    this.selectedDirectory = writableDirectory(directory);
+    return this.selectedDirectory;
+  }
   start(input) {
     if (this.closing) throw new AppError('A aplicação está a encerrar.', 409);
     const url = videoUrl(input.url);
     if (this.active.size >= 2) throw new AppError('Aguarde um dos dois downloads em curso.', 409);
     const duplicate = this.store.data.downloads.find(d => d.url === url && (this.active.has(d.id) || (d.status === 'completed' && ((d.path&&fs.existsSync(d.path))||this.store.data.media.some(m => m.id === d.mediaId && fs.existsSync(m.path))))));
     if (duplicate || this.store.data.media.some(m=>!m.source&&m.downloadUrl===url&&fs.existsSync(m.path))) throw new AppError('Este vídeo já foi descarregado ou está em curso.', 409);
+    const saved = this.store.data.downloadDirectory || '';
+    const destination = input.directory ?? saved;
+    if (destination !== '' && destination !== saved && destination !== this.selectedDirectory) throw new AppError(folderError);
+    if (destination && writableDirectory(destination) !== destination) throw new AppError(folderError);
     const id = crypto.randomUUID(); const directory = path.join(this.store.directory, 'downloads', id); fs.mkdirSync(directory, { recursive: true });
     const entry = { id, url, status: 'running', progress: 0, created: new Date().toISOString(), ended: null, mediaId: null, addToLibrary:input.addToLibrary!==false, error: '' };
-    this.store.update(s => { s.downloads.push(entry); });
-    const op = { directory, cancelled: false, child: null }; op.done = new Promise(resolve => { op.resolve = resolve; }); this.active.set(id,op);
-    const settings = this.store.data.settings;
+    this.store.update(s => { s.downloadDirectory = destination; s.downloads.push(entry); });
+    const op = { directory, destination, fallbackTitle:'YouTube ' + new URL(url).searchParams.get('v'), cancelled: false, child: null }; op.done = new Promise(resolve => { op.resolve = resolve; }); this.active.set(id,op);
+    const settings = this.settings();
     const args = ['--ignore-config','--no-playlist','--no-cache-dir','--no-warnings','--newline','--no-simulate','--progress','--progress-template','download:PROGRESS:%(progress._percent_str)s','--print','after_move:TITLE:%(title)s','--max-filesize','5G','--restrict-filenames','-f','bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b','--merge-output-format','mp4','--recode-video','mp4','--paths',directory,'-o','video.%(ext)s'];
     let child;
     try {
       const ffmpeg=toolsFor(settings).ffmpeg;
       if(path.isAbsolute(ffmpeg))args.push('--ffmpeg-location',ffmpeg);
-      args.push('--no-plugin-dirs','--js-runtimes',`node:${process.execPath}`,'--no-remote-components','--',url);
+      args.push('--encoding','utf-8','--no-plugin-dirs','--js-runtimes',`node:${process.execPath}`,'--no-remote-components','--',url);
       child = spawnOwnedTool(toolsFor(settings).ytdlp, args, { windowsHide: true, shell: false, stdio: ['ignore','pipe','pipe'],env:downloaderEnvironment() },{spawnProcess:this.spawn}); op.child = child;
     }
     catch { this.complete(id,op,'error','Não foi possível iniciar as ferramentas de download. Extraia a aplicação completa ou reveja os caminhos nas Definições.'); return this.store.data.downloads.find(d=>d.id===id); }
@@ -129,16 +184,28 @@ export class Downloads {
     const tools=toolsFor(this.store.data.settings);let metadata;
     try{metadata=await probe(output,tools.ffprobe);}catch{return this.complete(id,op,'error','O ficheiro descarregado não contém um vídeo válido.');}
     if(op.cancelled||this.closing)return this.complete(id,op,'cancelled','');
-    this.update(id,{...metadata,title:op.title||'Vídeo descarregado',thumbnail:false});
+    const title = op.title || op.fallbackTitle;
+    this.update(id,{title,thumbnail:false});
     try{await runProcess(tools.ffmpeg,['-v','error','-protocol_whitelist','file,pipe','-ss','0','-i',output,'-frames:v','1','-vf','scale=480:-2','-y',path.join(op.directory,'thumb.jpg')]);this.update(id,{thumbnail:true});}catch{}
     if(op.persistenceError)return this.complete(id,op,'error','');
     if(op.cancelled||this.closing)return this.complete(id,op,'cancelled','');
+    let file;
+    try {
+      if (op.destination && writableDirectory(op.destination) !== op.destination) throw new AppError(folderError);
+      file = await saveVideo(output, op.destination || op.directory, downloadName(title, op.fallbackTitle));
+      metadata.modified = fs.statSync(file).mtimeMs;
+    } catch { return this.complete(id,op,'error',folderError); }
+    this.update(id,{...metadata,path:file,linkedVideo:Boolean(op.destination)});
+    if (file !== output) await fs.promises.unlink(output).catch(()=>{});
     if(!this.store.data.downloads.find(d=>d.id===id)?.addToLibrary)return this.complete(id,op,'completed','');
     this.update(id,{status:'importing'});
-    const result = await this.studio.importMedia([output]);
-    if (!result.imported.length) return this.complete(id,op,'error','O vídeo foi descarregado, mas não foi possível validá-lo.');
-    if (op.title) this.studio.renameMedia(result.imported[0],op.title);
-    this.markImported(id,result.imported[0]);
+    // A failed library import must not remove a successful download.
+    try {
+      const result = await this.studio.importMedia([file]);
+      if (!result.imported.length) return this.complete(id,op,'completed','O vídeo foi descarregado, mas não foi possível validá-lo.');
+      if (op.title) this.studio.renameMedia(result.imported[0],op.title);
+      this.markImported(id,result.imported[0]);
+    } catch { return this.complete(id,op,'completed','Não foi possível concluir a importação do vídeo.'); }
     return this.complete(id,op,'completed','');
   }
   complete(id,op,status,error) {
@@ -166,7 +233,8 @@ export class Downloads {
     const d=this.store.data.downloads.find(d=>d.id===id);if(!d||d.status!=='completed'||!d.path)throw new AppError('Download indisponível.',404);
     const directory=path.resolve(this.store.directory,'downloads',id),base=path.resolve(this.store.directory,'downloads')+path.sep;
     const linked = d.linkedVideo === true && path.isAbsolute(d.path) && /\.(mp4|mkv|mov|webm|avi|m4v|ts)$/i.test(d.path);
-    if(!directory.startsWith(base)||(!linked&&path.resolve(d.path)!==path.join(directory,'video.mp4')))throw new AppError('Ficheiro de download inválido.',400);
+    const internal = path.dirname(path.resolve(d.path)) === directory && /^[^/\\:\x00-\x1f]+\.mp4$/i.test(path.basename(d.path));
+    if(!directory.startsWith(base)||(!linked&&!internal))throw new AppError('Ficheiro de download inválido.',400);
     return thumbnail?path.join(directory,'thumb.jpg'):d.path;
   }
   remove(id) { if(this.importing?.has(id))throw new AppError('Aguarde a importação terminar.',409);if(this.active.has(id))throw new AppError('Cancele o download antes de o retirar da lista.',409);if(!this.store.data.downloads.some(d=>d.id===id))throw new AppError('Download não encontrado.',404);this.store.update(s=>{s.downloads=s.downloads.filter(d=>d.id!==id);}); }

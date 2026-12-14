@@ -4,6 +4,8 @@ import fs from 'node:fs';import path from 'node:path';import crypto from 'node:c
 import {EventEmitter} from 'node:events';import {PassThrough,Writable} from 'node:stream';
 import {createApplication} from '../src/server.mjs';import {runProcess} from '../src/core.mjs';
 import {dispatch} from './transport.mjs';import {uiHarness} from './ui-harness.mjs';
+import {downloadName} from '../src/downloads.mjs';
+import {Store} from '../src/core.mjs';
 const parent=path.resolve('.tmp');fs.mkdirSync(parent,{recursive:true});const root=fs.mkdtempSync(path.join(parent,'ui-api-'));const clip=path.join(root,'clip.mp4');
 before(()=>runProcess('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=size=320x180:rate=30','-t','1','-c:v','libx264','-preset','ultrafast','-y',clip]));
 after(()=>{if(!root.startsWith(parent+path.sep)||!path.basename(root).startsWith('ui-api-'))throw Error('Unsafe cleanup');fs.rmSync(root,{recursive:true,force:true});});
@@ -55,6 +57,63 @@ test('update settings, check and verified download buttons connect to the signed
  const {app,h}=await fixture(t,{updateOptions:{platform:'win32',fetcher:async url=>new Response(url.endsWith('json')?JSON.stringify(manifest):bytes)}});h.run("page='settings'");
  await h.submit({feed:'https://updates.example.test/latest.json',publicKey:publicKey.export({type:'spki',format:'pem'}),autoCheck:false},'update-form');assert.equal(app.updates.state().configured,true);
  await h.click('check-updates');assert.equal(app.updates.state().state,'available');await h.click('download-update');assert.equal(app.updates.state().state,'downloaded');assert.deepEqual(fs.readFileSync(app.updates.state().package),bytes);
+});
+test('download titles keep Unicode but cannot specify paths, reserved names or unbounded filenames',()=>{
+ assert.equal(downloadName('Canção 🎵 | Paris: 2026?'), 'Canção 🎵 Paris 2026');
+ assert.equal(downloadName('NUL.mp4'), '_NUL');
+ assert.equal(downloadName('...///','YouTube abc'), 'YouTube abc');
+ assert.equal(downloadName('A/B\\C <D> * "E"'), 'A B C D E');
+ assert.equal(Buffer.byteLength(downloadName('🌍'.repeat(100))),240);
+});
+test('download dialog remembers the chosen folder, avoids collisions, previews and reveals the saved video',async t=>{
+ const directory=fs.mkdtempSync(path.join(root,'Música '));
+ let selected=directory,proc;
+ const opened=[];
+ const {app,h}=await fixture(t,{
+  folderPicker:async({kind})=>{assert.equal(kind,'downloads');return selected;},
+  downloadOptions:{spawnProcess:()=>proc=child(),revealFile:file=>opened.push(file)}
+ });
+ assert.throws(()=>app.downloads.start({url:'https://youtu.be/abcdefghijk',directory:root}),/pasta/);
+ await h.click('download-new');
+ await h.element('#download-pick').onclick();
+ assert.equal(h.element('#download-directory').value,directory);
+ selected=null;
+ await h.element('#download-pick').onclick();
+ assert.equal(h.element('#download-directory').value,directory);
+ const original=path.join(directory,'Canção 2026.mp4');
+ fs.writeFileSync(original,'original');
+ await h.submit({url:'https://youtu.be/abcdefghijk',addToLibrary:true});
+ const {id}=app.store.data.downloads[0],op=app.downloads.active.get(id);
+ fs.copyFileSync(clip,path.join(op.directory,'video.mp4'));
+ proc.stdout.write('TITLE:Canção: 2026?\n');proc.emit('close',0);await op.done;
+ const saved=path.join(directory,'Canção 2026 (2).mp4');
+ assert.equal(new Store(app.store.directory).data.downloadDirectory,directory);
+ assert.equal(app.downloads.file(id),saved);
+ assert.equal(fs.readFileSync(original,'utf8'),'original');
+ assert.equal(fs.existsSync(path.join(op.directory,'video.mp4')),false);
+ assert.deepEqual(fs.readFileSync(saved),fs.readFileSync(clip));
+ assert.equal(app.store.data.media[0].path,saved);
+ assert.equal(app.store.data.media[0].title,'Canção: 2026?');
+ for(const resource of ['media','thumb']){
+  const res=await dispatch(app,'/api/downloads/'+id+'/'+resource,{headers:{Cookie:'go_streams='+app.token}});
+  assert.equal(res.status,200);
+ }
+ await h.run('refresh(false)');h.run("page='tools';draw()");
+ assert.match(h.element('#content').innerHTML,/Mostrar na pasta/);
+ await h.click('reveal-download',id);
+ assert.deepEqual(opened,[saved]);
+ await h.click('download-new');assert.equal(h.element('#download-directory').value,directory);
+ h.element('#download-reset').onclick();
+ await h.submit({url:'https://youtu.be/ABCDEFGHIJK',addToLibrary:false});
+ const second=app.store.data.downloads[1],op2=app.downloads.active.get(second.id);
+ fs.copyFileSync(clip,path.join(op2.directory,'video.mp4'));
+ proc.stdout.write('TITLE:Outra música\n');proc.emit('close',0);await op2.done;
+ assert.equal(app.store.data.downloadDirectory,'');
+ assert.equal(app.downloads.file(second.id),path.join(op2.directory,'Outra música.mp4'));
+ assert.equal(app.store.data.downloads[1].managedPath,'downloads/'+second.id+'/Outra música.mp4');
+ fs.unlinkSync(saved);
+ await h.click('reveal-download',id);assert.deepEqual(opened,[saved]);
+ assert.match(h.element('#toast').textContent,/já não está/);
 });
 test('download create, cancel and removal buttons preserve files; no external downloader runs',async t=>{
  const processes=[];const {app,h}=await fixture(t,{downloadOptions:{spawnProcess:()=>{const p=child();processes.push(p);return p;}}});

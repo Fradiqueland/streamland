@@ -12,7 +12,7 @@ export function sameLocalFile(a,b,{realpath=fs.realpathSync,stat=fs.statSync}={}
   }catch{return false;}
 }
 
-const managedPattern=/^(?:downloads\/[\w-]+\/video\.mp4|(?:converted|normalized)\/[\w-]+\.mp4)$/;
+const managedPattern=/^(?:downloads\/[\w-]+\/[^/\\:\x00-\x1f]+\.mp4|(?:converted|normalized)\/[\w-]+\.mp4)$/;
 function ownedFile(root,relative) {
   if(typeof relative!=='string'||!managedPattern.test(relative))return null;
   try{

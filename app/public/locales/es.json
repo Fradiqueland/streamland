@@ -725,5 +725,19 @@
   "Verificar componentes": "Comprobar componentes",
   "Versão instalada": "Versión instalada",
   "Versão publicada": "Versión publicada",
-  "Outras versões": "Otras versiones"
+  "Outras versões": "Otras versiones",
+  "Pasta de downloads": "Carpeta de descargas",
+  "Mostrar na pasta": "Mostrar en carpeta",
+  "Pasta do Streamland": "Carpeta de Streamland",
+  "Usar pasta do Streamland": "Usar carpeta de Streamland",
+  "A pasta escolhida será usada nos próximos downloads.": "Las próximas descargas se guardarán en esta carpeta.",
+  "O ficheiro de vídeo já não está nesta pasta.": "El vídeo ya no está en esta carpeta.",
+  "Não foi possível abrir a pasta do vídeo.": "No se pudo abrir la carpeta del vídeo.",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "No se pudo guardar el vídeo aquí. Elige otra carpeta o comprueba el espacio y los permisos.",
+  "Atualizar o yt-dlp": "Actualizar yt-dlp",
+  "A atualizar o yt-dlp…": "Actualizando yt-dlp…",
+  "yt-dlp atualizado.": "yt-dlp actualizado.",
+  "Verifique os componentes antes de atualizar.": "Comprueba los componentes antes de actualizar.",
+  "Estes componentes são atualizados com o instalador do Streamland.": "Estos componentes se actualizan con el instalador de Streamland.",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "No se pudo actualizar yt-dlp. Se conservó la versión anterior. Comprueba los componentes e inténtalo de nuevo."
 }

@@ -63,9 +63,10 @@ async function start(){
    title:t('Choose the original thumbnail','Escolher a miniatura original'),properties:['openFile'],filters:[{name:'PNG, JPG',extensions:['png','jpg','jpeg']}]
   }:{title:t('Import videos','Importar vídeos'),buttonLabel:t('Add','Adicionar'),properties:['openFile','multiSelections'],filters:[{name:t('Videos','Vídeos'),extensions:['mp4','mkv','mov','webm','avi','m4v','ts']}]});
   return result.canceled?[]:result.filePaths;
- },folderPicker:async({directory})=>{
+ },downloadOptions:{revealFile:file=>shell.showItemInFolder(file)},folderPicker:async({directory,kind})=>{
   const locale=await interfaceLanguage(),t=(en,pt)=>nativeText(locale,pt,en);
-  const result=await dialog.showOpenDialog(window,{title:t('Choose a folder for local recordings','Escolha uma pasta para as gravações locais'),buttonLabel:t('Choose folder','Escolher pasta'),defaultPath:directory,properties:['openDirectory','createDirectory']});
+  const title=kind==='downloads'?t('Download folder','Pasta de downloads'):kind==='videos'?t('Import videos','Importar vídeos'):t('Choose a folder for local recordings','Escolha uma pasta para as gravações locais');
+  const result=await dialog.showOpenDialog(window,{title,buttonLabel:t('Choose folder','Escolher pasta'),defaultPath:directory || undefined,properties:['openDirectory','createDirectory']});
   return result.canceled?null:result.filePaths[0]||null;
  }});
  // The loopback origin stays fixed so user preferences survive every upgrade.

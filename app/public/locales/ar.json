@@ -725,5 +725,19 @@
   "Verificar componentes": "فحص المكونات",
   "Versão instalada": "الإصدار المثبت",
   "Versão publicada": "الإصدار المنشور",
-  "Outras versões": "إصدارات أخرى"
+  "Outras versões": "إصدارات أخرى",
+  "Pasta de downloads": "مجلد التنزيلات",
+  "Mostrar na pasta": "إظهار في المجلد",
+  "Pasta do Streamland": "مجلد Streamland",
+  "Usar pasta do Streamland": "استخدام مجلد Streamland",
+  "A pasta escolhida será usada nos próximos downloads.": "ستُحفظ التنزيلات القادمة في هذا المجلد.",
+  "O ficheiro de vídeo já não está nesta pasta.": "لم يعد ملف الفيديو في هذا المجلد.",
+  "Não foi possível abrir a pasta do vídeo.": "تعذّر فتح مجلد الفيديو.",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "تعذّر حفظ الفيديو هنا. اختر مجلدًا آخر أو تحقّق من المساحة والأذونات.",
+  "Atualizar o yt-dlp": "تحديث yt-dlp",
+  "A atualizar o yt-dlp…": "جارٍ تحديث yt-dlp…",
+  "yt-dlp atualizado.": "تم تحديث yt-dlp.",
+  "Verifique os componentes antes de atualizar.": "تحقّق من المكونات قبل التحديث.",
+  "Estes componentes são atualizados com o instalador do Streamland.": "يحدّث مثبّت Streamland هذه المكونات.",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "تعذّر تحديث yt-dlp. احتُفظ بالإصدار السابق. تحقّق من المكونات وأعد المحاولة."
 }

@@ -18,7 +18,7 @@ async function value(response) {
   return body;
 }
 test('two installations migrate grouped channels and settings, relink or skip individual videos, then reopen the same profile',async t=>{
-  const parent=fs.mkdtempSync(path.join(os.tmpdir(),'streamland-transfer-test-'));
+  const parent=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'streamland-transfer-test-'));
   let source,target,restarted;
   const start=name=>createApplication({directory:path.join(parent,name),listen:false,clock:false,portableVault:true});
   t.after(async()=>{

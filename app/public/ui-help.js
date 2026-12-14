@@ -39,6 +39,8 @@ const actions={
  'retry-download':['Try this failed or cancelled download again.','Tente novamente este download falhado ou cancelado.'],
  'download-import':['Add this downloaded video to the library.','Adicione este vídeo descarregado à biblioteca.'],
  'preview-download':['Watch the downloaded video locally.','Veja localmente o vídeo descarregado.'],
+ 'reveal-download':['Show this video in your file manager.','Abra a pasta onde o vídeo foi guardado.'],
+ 'update-ytdlp':['Download and verify the official yt-dlp release.','Descarregue e verifique a versão oficial do yt-dlp.'],
  'remove-download':['Remove this download entry. Review the confirmation before proceeding.','Remova este registo de download. Reveja a confirmação antes de continuar.'],
  'delete-media':['Review the options for removing this video and any managed copy.','Reveja as opções de remoção deste vídeo e da eventual cópia gerida.'],
  'delete-channel':['Review the confirmation before removing this destination. Stop operations using it first.','Reveja a confirmação antes de remover este destino. Pare primeiro as operações que o utilizam.'],

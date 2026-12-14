@@ -37,7 +37,7 @@ export async function nativeDirectoryPicker({directory='',kind='recordings',plat
  if(typeof directory==='string'&&paths.isAbsolute(directory)&&!/[\x00-\x1f]/.test(directory)){
   try{if(stat(directory).isDirectory())initial=directory;}catch{}
  }
- const prompt=kind==='videos'?'Choose a folder with videos':'Choose a folder for local recordings';
+ const prompt=kind==='downloads'?'Choose a download folder':kind==='videos'?'Choose a folder with videos':'Choose a folder for local recordings';
  let result;
  if(platform==='darwin'){
   const script='function run(argv){var app=Application.currentApplication();app.includeStandardAdditions=true;try{var options={withPrompt:argv[0]};if(argv[1])options.defaultLocation=Path(argv[1]);return JSON.stringify(app.chooseFolder(options).toString());}catch(e){if(e.errorNumber===-128)return "null";throw e;}}';
@@ -48,11 +48,28 @@ export async function nativeDirectoryPicker({directory='',kind='recordings',plat
   const encoded=Buffer.from(initial,'utf8').toString('base64');
   const script='[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.FolderBrowserDialog;$d.Description="'+prompt+'";$d.ShowNewFolderButton=$true;$d.SelectedPath=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("'+encoded+'"));try{if($d.ShowDialog() -eq "OK"){ConvertTo-Json -InputObject $d.SelectedPath -Compress}else{"null"}}finally{$d.Dispose()}';
   result=await execute(windowsTool('powershell'),['-NoProfile','-STA','-Command',script],{timeout:5*60000});
+ }else if(platform==='linux' && kind==='downloads'){
+  try {
+   const choice=await execute('zenity',['--file-selection','--directory','--title',prompt,...(initial?['--filename',initial+'/']:[])],{timeout:5*60000});
+   return choice.stdout.trimEnd() || null;
+  } catch { return null; }
  }else throw new AppError('Enter an absolute recording folder path on this system.');
  const selected=JSON.parse(result.stdout.trim());
  if(selected===null)return null;
  if(typeof selected!=='string'||!paths.isAbsolute(selected)||/[\x00-\x1f]/.test(selected))throw new AppError('The folder picker returned an invalid path.');
  return selected;
+}
+export async function showInFolder(file,{platform=process.platform,execute=runProcess}={}) {
+  if(platform==='darwin') return execute('/usr/bin/open',['-R',file]);
+  if(platform==='win32') {
+    const explorer=path.win32.join(process.env.SystemRoot || 'C:\\Windows','explorer.exe');
+    return new Promise((resolve,reject)=>{
+      const child=spawn(explorer,['/select,',file],{stdio:'ignore',shell:false});
+      child.once('error',reject);
+      child.once('spawn',()=>{child.unref();resolve();});
+    });
+  }
+  return execute('xdg-open',[path.dirname(file)]);
 }
 export function prepareBrowserProfile(directory) {
   const profile=path.join(directory,'desktop-browser');

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {AppError} from './errors.mjs';
+import {YtdlpUpdate} from './ytdlp-update.mjs';
 
 const appRoot = fileURLToPath(new URL('../',import.meta.url));
 const projects = {
@@ -37,7 +39,7 @@ export function bundledVersions({root=appRoot,platform=process.platform,arch=pro
   };
 }
 
-async function latest(name,current,fetcher,signal) {
+async function releaseInfo(name,fetcher,signal) {
   const node = name === 'Node.js';
   const url = node ? 'https://nodejs.org/dist/index.json' :
     'https://api.github.com/repos/'+projects[name]+'/releases/latest';
@@ -57,6 +59,12 @@ async function latest(name,current,fetcher,signal) {
   }
   const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   if (!node && (data.prerelease || data.draft)) throw Error('Unstable release');
+  return data;
+}
+
+async function latest(name,current,fetcher,signal) {
+  const data = await releaseInfo(name,fetcher,signal);
+  const node = name === 'Node.js';
   const candidate = node
     ? data.find(entry => entry.lts && entry.version.startsWith('v'+current.split('.')[0]+'.'))?.version
     : data.tag_name;
@@ -64,15 +72,46 @@ async function latest(name,current,fetcher,signal) {
   return {name,current,latest:candidate.replace(/^v/,''),outdated};
 }
 
-// Only version metadata is fetched. Installation stays with the platform package.
+// Startup only reads release metadata. Installing yt-dlp requires an explicit action.
 export class DependencyChecks {
-  constructor({versions=bundledVersions(),fetcher=fetch}={}) {
-    this.versions = versions;
+  constructor({versions=bundledVersions(),fetcher=fetch,directory,...options}={}) {
+    this.versions = {...versions};
+    this.updater = new YtdlpUpdate(directory,options);
+    const installed = this.updater.installed();
+    if (installed && versions['yt-dlp'] && later(installed.version,versions['yt-dlp'])) {
+      this.file = installed.file;
+      this.versions['yt-dlp'] = installed.version;
+    }
     this.fetcher = fetcher;
     this.state = {status:'idle',components:[]};
     this.controller = new AbortController();
   }
+  tools(settings) {
+    return this.file && !settings.ytdlp ? {...settings,ytdlp:this.file} : settings;
+  }
+  async installYtdlp() {
+    if (this.installing || this.pending || this.controller.signal.aborted) throw new AppError('Aguarde a operação de atualização terminar.',409);
+    const item = this.state.components.find(c=>c.name==='yt-dlp' && c.outdated);
+    if (!item) throw new AppError('Verifique os componentes antes de atualizar.',409);
+    clearTimeout(this.timer);
+    const status = this.state.status;
+    this.state.status = 'updating';
+    const signal = AbortSignal.any([this.controller.signal,AbortSignal.timeout(180000)]);
+    this.installing = (async()=>{
+      const release = await releaseInfo('yt-dlp',this.fetcher,signal);
+      if (release.tag_name !== item.latest || !later(release.tag_name,this.versions['yt-dlp'])) throw Error('Release changed');
+      const {file,version} = await this.updater.install(release,this.fetcher,signal);
+      this.versions['yt-dlp'] = version;
+      this.file = file;
+      Object.assign(item,{current:version,outdated:false});
+      return {version};
+    })();
+    try { return await this.installing; }
+    catch { throw new AppError('Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.'); }
+    finally { this.state.status = status; this.installing = null; }
+  }
   check(retry=true) {
+    if (this.installing) return Promise.resolve(this.state);
     if (this.pending) return this.pending;
     if (this.controller.signal.aborted || !Object.keys(this.versions).length) return Promise.resolve(this.state);
     clearTimeout(this.timer);

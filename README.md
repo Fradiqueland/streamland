@@ -1,12 +1,12 @@
 [![Streamland — Go live from your desktop on Windows, macOS and Linux](docs/streamland.png)](docs/dashboard.png)
 
 <p align="center">
-  <strong>Streamland 2.3.1</strong> &nbsp; · &nbsp; Free desktop streaming studio &nbsp; · &nbsp; 10 languages
+  <strong>Streamland 2.3.2</strong> &nbsp; · &nbsp; Free desktop streaming studio &nbsp; · &nbsp; 10 languages
 </p>
 <p align="center">
   <a href="#downloads"><strong>Downloads</strong></a> &nbsp; · &nbsp;
   <a href="#your-first-stream">Quick start</a> &nbsp; · &nbsp;
-  <a href="docs/Streamland-2.3.1.pdf">PDF guide</a> &nbsp; · &nbsp;
+  <a href="docs/Streamland-2.3.2.pdf">PDF guide</a> &nbsp; · &nbsp;
   <a href="docs/dashboard.png">Full screenshot</a> &nbsp; · &nbsp;
   <a href="app/README.md">Developer guide</a>
 </p>
@@ -15,14 +15,20 @@
 
 ## Downloads
 
-| Edition | Getting started | Version 2.3.1 |
+| Edition | Getting started | Version 2.3.2 |
 | :--- | :--- | :--- |
-| **Windows** · x64 | Extract the ZIP and run the setup executable. | **[Download for Windows](https://antoniofradique.net/streamland-windows)** |
-| **macOS Universal** · Intel & Apple Silicon | Extract the ZIP and open the PKG on macOS 13.5 or later. | **[Download for Mac](https://antoniofradique.net/streamland-mac)** |
-| **Windows Portable** · x64 | Extract the entire folder to a writable drive and run `Streamland.exe`. | **[Download Windows Portable](https://antoniofradique.net/streamland-windows-portable)** |
-| **Linux** · x86-64 | Extract the archive in your home directory and run `./Streamland`. | **[Download for Linux](https://antoniofradique.net/streamland-linux)** |
+| **Windows** · x64 | Extract the ZIP and run the setup executable. | **[Download for Windows](https://github.com/Fradiqueland/streamland/releases/latest/download/Streamland-Windows.zip)** |
+| **macOS Universal** · Intel & Apple Silicon | Extract the ZIP and open the PKG on macOS 13.5 or later. | **[Download for Mac](https://github.com/Fradiqueland/streamland/releases/latest/download/Streamland-Mac-Universal.zip)** |
+| **Windows Portable** · x64 | Extract the entire folder to a writable drive and run `Streamland.exe`. | **[Download Windows Portable](https://github.com/Fradiqueland/streamland/releases/latest/download/Streamland-Windows-Portable.zip)** |
+| **Linux** · x86-64 | Unzip the download, extract the .tar.gz in your home directory and run `./Streamland`. | **[Download for Linux](https://github.com/Fradiqueland/streamland/releases/latest/download/Streamland-Linux-x86_64.zip)** |
 
-The [illustrated guide](docs/Streamland-2.3.1.pdf) covers all four editions. Choose **Other versions** in the sidebar to see the other editions from inside the app.
+Each ZIP includes the [illustrated guide](docs/Streamland-2.3.2.pdf) in ten languages. You can also [download just the tutorial](https://github.com/Fradiqueland/streamland/releases/latest/download/Streamland-Tutorial.zip). Choose **Other versions** in the sidebar to see the other editions from inside the app.
+
+## New in 2.3.2
+
+In **Tools → Download video**, use **Choose folder** to save YouTube videos you have permission to download. Streamland remembers the folder, uses the video title as the MP4 filename and adds a number if the name is taken. After the download, select **Show in folder** to locate the file.
+
+When the component notice appears, **Update yt-dlp** downloads the official release, checks its size, SHA-256 and version, then activates it for subsequent downloads. If verification fails, the previous version stays available. A custom yt-dlp path still takes priority.
 
 ## Inside the studio
 
@@ -57,7 +63,7 @@ End active sessions, create an encrypted backup and close Streamland before upda
 
 English · Português (Portugal) · Español · Français · हिन्दी · العربية · 中文 · বাংলা · Русский · Bahasa Indonesia
 
-Open the [PDF tutorial](docs/Streamland-2.3.1.pdf) and select your language from the index. The English section starts on page 25.
+Open the [PDF tutorial](docs/Streamland-2.3.2.pdf) and select your language from the index. The English section starts on page 25.
 
 </details>
 

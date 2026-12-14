@@ -20,7 +20,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {APP_VERSION, APP_EDITION} from './version.mjs';
-import {nativePicker,nativeDirectoryPicker,openBrowser,defaultDataDirectory,showStartupError} from './desktop.mjs';
+import {nativePicker,nativeDirectoryPicker,showInFolder,openBrowser,defaultDataDirectory,showStartupError} from './desktop.mjs';
 import { AppError, Store, Vault, Studio, isVideoPath, toolsFor, runProcess, atomicWrite } from './core.mjs';
 import { validateEncoding } from './encoding.mjs';
 import {operationSettings, validateOperations} from './operations.mjs';
@@ -92,7 +92,7 @@ function mediaRange(req, res, size, contentType) {
   return {start, end};
 }
 export async function createApplication({ directory = process.env.GO_STREAMS_DATA || defaultDataDirectory(root), port = 4317, portableVault, picker = nativePicker, folderPicker = nativeDirectoryPicker, clock = true, listen = true, downloadOptions, notificationOptions, updateOptions, dependencyOptions, remoteOptions, liveOptions, chatOptions, channelRequest, facebookLiveRequest = fetch } = {}) {
-  const dependencies = new DependencyChecks(dependencyOptions);
+  const dependencies = new DependencyChecks({...dependencyOptions,directory});
   let store, vault, studio, downloads, notifications, updates, remoteSources, chat, recordings, feeds, details, bulk, login;
   const profileBase=path.resolve(directory), migrations=new MigrationSessions();
   directory=activeProfile(profileBase);
@@ -247,11 +247,16 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if (pathname === '/api/health' && req.method === 'GET') {
         if (!healthCache || (url.searchParams.get('refresh') === '1' && Date.now() - lastToolCheck >= 10000)) {
           lastToolCheck = Date.now();
-          healthCache = Promise.all(['ffmpeg', 'ffprobe','ytdlp'].map(async key => { try { const command = toolsFor(store.data.settings)[key]; const r = await runProcess(command, [key==='ytdlp'?'--version':'-version'], { timeout: 10000 }); return [key, { available: true, version: r.stdout.split(/\r?\n/)[0] }]; } catch (e) { return [key, { available: false, error: e.message }]; } })).then(results => ({ tools: Object.fromEntries(results), version: APP_VERSION, platform: os.platform(), secureStorage: process.platform === 'win32' && !portableVault ? 'Windows DPAPI' : 'Chave local privada', dataDirectory: directory }));
+          healthCache = Promise.all(['ffmpeg', 'ffprobe','ytdlp'].map(async key => { try { const command = toolsFor(dependencies.tools(store.data.settings))[key]; const r = await runProcess(command, [key==='ytdlp'?'--version':'-version'], { timeout: 10000 }); return [key, { available: true, version: r.stdout.split(/\r?\n/)[0] }]; } catch (e) { return [key, { available: false, error: e.message }]; } })).then(results => ({ tools: Object.fromEntries(results), version: APP_VERSION, platform: os.platform(), secureStorage: process.platform === 'win32' && !portableVault ? 'Windows DPAPI' : 'Chave local privada', dataDirectory: directory }));
         }
         return json(res, await healthCache);
       }
       if (pathname === '/api/dependencies/check' && req.method === 'POST') return json(res,await dependencies.check(false));
+      if (pathname === '/api/dependencies/yt-dlp/update' && req.method === 'POST') {
+        const result = await dependencies.installYtdlp();
+        healthCache = null;
+        return json(res,result);
+      }
       if(pathname==='/api/updates'&&req.method==='PUT')return json(res,updates.save(body));
       if(pathname==='/api/updates/check'&&req.method==='POST')return json(res,await updates.check());
       if(pathname==='/api/updates/download'&&req.method==='POST')return json(res,await updates.download({reuseCached:true}));
@@ -259,6 +264,17 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       if(pathname==='/api/media/link'&&req.method==='POST')return json(res,await studio.importRemote(body),201);
       if (pathname === '/api/media/import' && req.method === 'POST') return json(res, await studio.importMedia(body.paths,{convert:body.convert===true}));
       if (pathname === '/api/import' && req.method === 'POST') return json(res, await studio.importProject(body));
+      if (pathname === '/api/downloads/pick-directory' && req.method === 'POST') {
+        return json(res,{directory:await downloads.pickDirectory(folderPicker)});
+      }
+      const revealDownload = /^\/api\/downloads\/([\w-]+)\/reveal$/.exec(pathname);
+      if (revealDownload && req.method === 'POST') {
+        const file = downloads.file(revealDownload[1]);
+        if (!fs.statSync(file,{throwIfNoEntry:false})?.isFile()) throw new AppError('O ficheiro de vídeo já não está nesta pasta.',404);
+        try { await (downloadOptions?.revealFile || showInFolder)(file); }
+        catch { throw new AppError('Não foi possível abrir a pasta do vídeo.'); }
+        return json(res,{ok:true});
+      }
       if (pathname === '/api/downloads' && req.method === 'POST') return json(res,downloads.start(body),202);
       const downloadAction=/^\/api\/downloads\/([\w-]+)\/(import|media|thumb)$/.exec(pathname);
       if(downloadAction&&req.method==='POST'&&downloadAction[2]==='import')return json(res,await downloads.addToLibrary(downloadAction[1]));
@@ -516,7 +532,8 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
   async function openProfile(profileStore,profileVault) {
     const p={store:profileStore,vault:profileVault};
     try {
-      p.remoteSources=new RemoteSources({base,settings:()=>p.store.data.settings,execute:runProcess,...remoteOptions});
+      const toolSettings=()=>dependencies.tools(p.store.data.settings);
+      p.remoteSources=new RemoteSources({base,settings:toolSettings,execute:runProcess,...remoteOptions});
       p.studio=new Studio(p.store,p.vault,{remoteSources:p.remoteSources});
       p.feeds=new CaptureFeeds(p.studio,{clock});new LiveCapture(p.studio,{clock,...liveOptions});
       p.chat=new UnifiedChat(p.studio,{base,clock,...chatOptions});p.studio.chat=p.chat;
@@ -526,7 +543,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
       p.details=new BroadcastDetails(p.studio,p.chat.auth);
       p.bulk=new BulkPublication(p.details);
       p.recordings=new LocalRecordings(p.studio,{clock});p.studio.recordings=p.recordings;
-      p.downloads=new Downloads(p.studio,downloadOptions);
+      p.downloads=new Downloads(p.studio,{...downloadOptions,settings:toolSettings});
       p.studio.downloads=p.downloads;
       p.notifications=new Notifications(p.studio,notificationOptions);
       p.updates=new Updates(p.store,updateOptions);
@@ -600,6 +617,7 @@ export async function createApplication({ directory = process.env.GO_STREAMS_DAT
     login.close();
     shuttingDown=true;if(timer)clearInterval(timer);
     closeTask=Promise.resolve().then(async()=>{
+      await dependencies.installing?.catch(()=>{});
       await migrationTask?.catch(()=>{});
       const migrationDrain=migrations.close();
       // Each service must get its shutdown request, including after a synchronous failure.

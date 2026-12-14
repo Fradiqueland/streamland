@@ -725,5 +725,19 @@
   "Verificar componentes": "Vérifier les composants",
   "Versão instalada": "Version installée",
   "Versão publicada": "Version publiée",
-  "Outras versões": "Autres versions"
+  "Outras versões": "Autres versions",
+  "Pasta de downloads": "Dossier de téléchargement",
+  "Mostrar na pasta": "Afficher dans le dossier",
+  "Pasta do Streamland": "Dossier Streamland",
+  "Usar pasta do Streamland": "Utiliser le dossier Streamland",
+  "A pasta escolhida será usada nos próximos downloads.": "Les prochains téléchargements seront enregistrés dans ce dossier.",
+  "O ficheiro de vídeo já não está nesta pasta.": "Le fichier vidéo ne se trouve plus dans ce dossier.",
+  "Não foi possível abrir a pasta do vídeo.": "Impossible d’ouvrir le dossier de la vidéo.",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "Enregistrement impossible. Choisissez un autre dossier ou vérifiez l’espace disponible et les autorisations.",
+  "Atualizar o yt-dlp": "Mettre à jour yt-dlp",
+  "A atualizar o yt-dlp…": "Mise à jour de yt-dlp…",
+  "yt-dlp atualizado.": "yt-dlp mis à jour.",
+  "Verifique os componentes antes de atualizar.": "Vérifiez les composants avant la mise à jour.",
+  "Estes componentes são atualizados com o instalador do Streamland.": "Ces composants sont mis à jour par le programme d’installation de Streamland.",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Échec de la mise à jour de yt-dlp. La version précédente est conservée. Vérifiez les composants et réessayez."
 }

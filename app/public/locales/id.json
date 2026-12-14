@@ -725,5 +725,19 @@
   "Verificar componentes": "Periksa komponen",
   "Versão instalada": "Versi terpasang",
   "Versão publicada": "Versi terbit",
-  "Outras versões": "Versi lain"
+  "Outras versões": "Versi lain",
+  "Pasta de downloads": "Folder unduhan",
+  "Mostrar na pasta": "Tampilkan dalam folder",
+  "Pasta do Streamland": "Folder Streamland",
+  "Usar pasta do Streamland": "Gunakan folder Streamland",
+  "A pasta escolhida será usada nos próximos downloads.": "Unduhan berikutnya akan disimpan di folder ini.",
+  "O ficheiro de vídeo já não está nesta pasta.": "File video sudah tidak ada di folder ini.",
+  "Não foi possível abrir a pasta do vídeo.": "Folder video tidak dapat dibuka.",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "Video tidak dapat disimpan. Pilih folder lain atau periksa ruang kosong dan izin.",
+  "Atualizar o yt-dlp": "Perbarui yt-dlp",
+  "A atualizar o yt-dlp…": "Memperbarui yt-dlp…",
+  "yt-dlp atualizado.": "yt-dlp diperbarui.",
+  "Verifique os componentes antes de atualizar.": "Periksa komponen sebelum memperbarui.",
+  "Estes componentes são atualizados com o instalador do Streamland.": "Komponen ini diperbarui oleh penginstal Streamland.",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Gagal memperbarui yt-dlp. Versi sebelumnya dipertahankan. Periksa komponen dan coba lagi."
 }

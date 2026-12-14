@@ -725,5 +725,19 @@
   "Verificar componentes": "घटक जाँचें",
   "Versão instalada": "इंस्टॉल किया गया संस्करण",
   "Versão publicada": "प्रकाशित संस्करण",
-  "Outras versões": "अन्य संस्करण"
+  "Outras versões": "अन्य संस्करण",
+  "Pasta de downloads": "डाउनलोड फ़ोल्डर",
+  "Mostrar na pasta": "फ़ोल्डर में दिखाएँ",
+  "Pasta do Streamland": "Streamland फ़ोल्डर",
+  "Usar pasta do Streamland": "Streamland फ़ोल्डर का उपयोग करें",
+  "A pasta escolhida será usada nos próximos downloads.": "आने वाले डाउनलोड इस फ़ोल्डर में सहेजे जाएँगे।",
+  "O ficheiro de vídeo já não está nesta pasta.": "वीडियो फ़ाइल अब इस फ़ोल्डर में नहीं है।",
+  "Não foi possível abrir a pasta do vídeo.": "वीडियो का फ़ोल्डर नहीं खुल सका।",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "वीडियो सहेजा नहीं जा सका। दूसरा फ़ोल्डर चुनें या खाली जगह और अनुमतियाँ जाँचें।",
+  "Atualizar o yt-dlp": "yt-dlp अपडेट करें",
+  "A atualizar o yt-dlp…": "yt-dlp अपडेट हो रहा है…",
+  "yt-dlp atualizado.": "yt-dlp अपडेट हुआ।",
+  "Verifique os componentes antes de atualizar.": "अपडेट करने से पहले घटक जाँचें।",
+  "Estes componentes são atualizados com o instalador do Streamland.": "ये घटक Streamland इंस्टॉलर से अपडेट होते हैं।",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "yt-dlp अपडेट नहीं हुआ। पिछला संस्करण रखा गया है। घटक जाँचकर फिर कोशिश करें।"
 }

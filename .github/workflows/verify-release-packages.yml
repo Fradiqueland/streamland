@@ -1,0 +1,86 @@
+name: Verify Mac and Linux release packages
+on:
+  workflow_dispatch:
+    inputs:
+      mac_asset:
+        description: Universal Mac ZIP asset ID
+        required: true
+      mac_hash:
+        description: Expected Mac ZIP SHA-256
+        required: true
+      linux_asset:
+        description: Linux ZIP asset ID
+        required: true
+      linux_hash:
+        description: Expected Linux ZIP SHA-256
+        required: true
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Fetch and verify the exact release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ runner.os == 'Linux' && inputs.linux_asset || inputs.mac_asset }}
+          DIGEST: ${{ runner.os == 'Linux' && inputs.linux_hash || inputs.mac_hash }}
+        run: |
+          [[ "$ASSET" =~ ^[0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" > "$RUNNER_TEMP/package.zip"
+          echo "$DIGEST  $RUNNER_TEMP/package.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/package.zip" -d "$RUNNER_TEMP/package"
+          version=$(node -p "require('./app/package.json').version")
+          cmp "docs/Streamland-$version.pdf" "$RUNNER_TEMP/package/Streamland-Tutorial.pdf"
+      - name: Install PKG and start the native Mac launcher
+        if: runner.os == 'macOS'
+        working-directory: app
+        run: |
+          sudo /usr/sbin/installer -pkg "$RUNNER_TEMP/package/"*.pkg -target /
+          root=/Applications/Streamland.app/Contents/Resources/app
+          cmp src/ytdlp-update.mjs "$root/src/ytdlp-update.mjs"
+          cmp src/downloads.mjs "$root/src/downloads.mjs"
+          node scripts/verify-mac-runtime.mjs /Applications/Streamland.app
+          echo "$root/runtime/darwin-$(node -p process.arch)" >> "$GITHUB_PATH"
+          echo "$root/vendor/yt-dlp/darwin" >> "$GITHUB_PATH"
+      - name: Start the Linux engine with its bundled Electron runtime
+        if: runner.os == 'Linux'
+        working-directory: app
+        run: |
+          tar -xzf "$RUNNER_TEMP/package/"*.tar.gz -C "$RUNNER_TEMP/package"
+          root="$RUNNER_TEMP/package/Streamland/resources/app"
+          cmp src/ytdlp-update.mjs "$root/src/ytdlp-update.mjs"
+          cmp src/downloads.mjs "$root/src/downloads.mjs"
+          diff --strip-trailing-cr electron/main.cjs "$root/electron/main.cjs"
+          echo "$root/runtime/linux-x64" >> "$GITHUB_PATH"
+          echo "$root/vendor/yt-dlp/linux" >> "$GITHUB_PATH"
+          cd "$root"
+          ELECTRON_RUN_AS_NODE=1 ../../Streamland --input-type=module - <<'JS'
+          import {createApplication} from './src/server.mjs';
+          import {mkdtempSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const app=await createApplication({directory:mkdtempSync(process.env.RUNNER_TEMP+'/studio-'),port:0,clock:false});
+          try {
+            const result=await fetch(app.base+'/api/health',{headers:{cookie:'go_streams='+app.token}});
+            const data=await result.json();
+            console.log(data.tools);
+            assert.equal(data.platform,'linux');
+            for(const tool of ['ffmpeg','ffprobe','ytdlp']) assert.ok(data.tools[tool].available);
+          } finally {await app.close();}
+          JS
+      - name: Test downloads, updates and migration with the packaged tools
+        working-directory: app
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test --test-concurrency=1 test/ui-api.test.mjs test/ytdlp-update.test.mjs test/migration-integration.test.mjs

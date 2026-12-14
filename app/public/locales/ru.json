@@ -725,5 +725,19 @@
   "Verificar componentes": "Проверить компоненты",
   "Versão instalada": "Установленная версия",
   "Versão publicada": "Опубликованная версия",
-  "Outras versões": "Другие версии"
+  "Outras versões": "Другие версии",
+  "Pasta de downloads": "Папка загрузок",
+  "Mostrar na pasta": "Показать в папке",
+  "Pasta do Streamland": "Папка Streamland",
+  "Usar pasta do Streamland": "Использовать папку Streamland",
+  "A pasta escolhida será usada nos próximos downloads.": "Следующие загрузки будут сохраняться в этой папке.",
+  "O ficheiro de vídeo já não está nesta pasta.": "Видеофайла больше нет в этой папке.",
+  "Não foi possível abrir a pasta do vídeo.": "Не удалось открыть папку видео.",
+  "Não foi possível guardar o vídeo nesta pasta. Escolha outra pasta ou verifique o espaço e as permissões.": "Не удалось сохранить видео. Выберите другую папку или проверьте свободное место и права доступа.",
+  "Atualizar o yt-dlp": "Обновить yt-dlp",
+  "A atualizar o yt-dlp…": "Обновление yt-dlp…",
+  "yt-dlp atualizado.": "yt-dlp обновлён.",
+  "Verifique os componentes antes de atualizar.": "Проверьте компоненты перед обновлением.",
+  "Estes componentes são atualizados com o instalador do Streamland.": "Эти компоненты обновляются установщиком Streamland.",
+  "Não foi possível atualizar o yt-dlp. A versão anterior foi mantida. Verifique os componentes e tente novamente.": "Не удалось обновить yt-dlp. Прежняя версия сохранена. Проверьте компоненты и повторите попытку."
 }
